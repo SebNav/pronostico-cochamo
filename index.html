@@ -80,6 +80,19 @@
   .meta b.wet{color:var(--mid)}
   .bar.climb i{background:linear-gradient(90deg,#2fb57c,#3ccf8e)}
   .why{font-size:11.5px;color:var(--faint);margin-top:6px;line-height:1.3}
+  .day .hrs{font-size:12px;margin-top:6px;color:var(--ink);line-height:1.3}
+  .day .hrs i{font-style:normal;color:var(--good);font-weight:600}
+  .day.tap{cursor:pointer}
+  .day.tap:hover{border-color:rgba(255,255,255,.35)}
+  .hsum{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:13.5px;margin:0 0 12px}
+  .hsum span{color:var(--muted)} .hsum b{font-weight:600}
+  .hsum b.ok{color:var(--good)} .hsum b.rain{color:#7cc4ff} .hsum b.windy{color:var(--mid)}
+  .hchart{height:220px;margin-bottom:8px}
+  .htable th,.htable td{padding:5px 6px;font-size:12px;min-width:34px}
+  .htable thead th{text-transform:none}
+  .htable td.okh{box-shadow:inset 0 -3px 0 var(--good)}
+  .htable th.night,.htable td.night{opacity:.55}
+  @media (max-width:560px){.hsum{grid-template-columns:1fr;gap:0}.hsum b{margin-bottom:6px}.hchart{height:200px}}
   .legend{display:flex;flex-wrap:wrap;gap:16px;font-size:12.5px;color:var(--muted);margin-top:14px}
   .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
 
@@ -153,6 +166,14 @@
     .card:has(.chart){break-inside:avoid;page-break-inside:avoid}
     .card:has(#byModel){break-before:page}
     .scroll:has(#byModel){display:none!important}
+    #hourTabs{display:none!important}
+    #hourCard{break-before:page}
+    #hourCard .hint + .hsum{margin-bottom:6px}
+    .htable{table-layout:fixed;width:100%}
+    .htable th,.htable td{font-size:8px!important;padding:3px 1px!important;min-width:0!important;white-space:nowrap}
+    .htable th:first-child,.htable td:first-child{width:62px;font-size:8.5px!important;white-space:normal}
+    .htable th.night,.htable td.night{opacity:.6}
+    .htable td.okh{box-shadow:inset 0 -3px 0 #2fb57c}
     table.printtable{display:table!important;width:100%;table-layout:fixed;border-collapse:collapse;font-size:10.5px}
     .printtable th,.printtable td{padding:4px 3px;border:1px solid #ccc;text-align:center;white-space:normal;line-height:1.2}
     .printtable thead th{font-size:9.5px;color:#333;text-transform:none;background:#f2f4f7!important}
@@ -342,6 +363,19 @@
     <p class="sub" style="margin-top:10px"><b>Escalable</b> = no llueve ese día (&lt;1 mm) y la pared amanece seca. La pared se estima con un balance de agua: la lluvia de los días anteriores la moja y se seca según la evapotranspiración (sol, viento, calor y aire seco). Se calcula en cada uno de los ~140 escenarios de los cuatro sistemas.</p>
   </section>
 
+  <section class="card" id="hourCard" hidden>
+    <div class="row" style="justify-content:space-between;align-items:flex-start;gap:10px">
+      <h2>Hora a hora</h2>
+      <div class="seg" id="hourTabs"></div>
+    </div>
+    <p class="hint">Próximos 3 días: a qué hora llueve y cuándo sube el viento. Mediana de los modelos; la probabilidad viene de los ~140 escenarios.</p>
+    <div class="hsum" id="hourSum"></div>
+    <div class="chart hchart"><canvas id="cHourRain"></canvas></div>
+    <div class="chart hchart"><canvas id="cHourWind"></canvas></div>
+    <div class="scroll"><table id="hourTable" class="htable"></table></div>
+    <p class="sub" style="margin-top:8px">Verde bajo la hora: hora seca y con viento moderado entre las 7 y las 20 h. Toca una tarjeta de los 3 primeros días para ver su detalle aquí.</p>
+  </section>
+
   <div class="grid2">
     <section class="card">
       <h2>Lluvia por modelo</h2>
@@ -415,7 +449,13 @@ const ENSEMBLES = [
 let DAYS = 10; const TZ = 'America/Santiago';
 try{ const v = +localStorage.getItem('dias'); if([5,10,15,20].includes(v)) DAYS = v; }catch(e){}
 const DAILY = 'temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_hours,wind_speed_10m_max,wind_gusts_10m_max,sunshine_duration,et0_fao_evapotranspiration';
-const HOURLY = 'freezing_level_height,wind_speed_800hPa,wind_speed_850hPa,wind_speed_700hPa';
+const HOURLY = 'freezing_level_height,wind_speed_800hPa,wind_speed_850hPa,wind_speed_700hPa,precipitation,wind_gusts_10m,temperature_2m,cloud_cover';
+// ---- hour by hour (first days) ----
+const HOUR_DAYS = 3;       // days shown hour by hour
+const RAIN_H = 0.1;        // mm/h: an hour "with rain" in a scenario
+const H_RAIN_PROB = 50, H_RAIN_MM = 0.3;  // hour marked as rainy (prob % or median mm/h)
+const H_DRY_PROB = 30, H_DRY_MM = 0.1;    // hour counted as dry for the best time slot
+const H_FROM = 7, H_TO = 20;              // daylight hours considered for climbing
 
 // ---- climbing criterion (tunable) ----
 // Wall model: a "water bucket" in mm. Rain fills it (up to CAP, the rock saturates),
@@ -473,10 +513,12 @@ function dayMax(hourly, t, h0, h1, f){
 
 async function load(p){
   const FC = 'https://api.open-meteo.com/v1/forecast';
-  const [det, ens, past] = await Promise.all([
+  const ENS = 'https://ensemble-api.open-meteo.com/v1/ensemble';
+  const [det, ens, past, ensH] = await Promise.all([
     Promise.allSettled(MODELS.map(m => getJSON(buildUrl(FC, p, {daily:DAILY, hourly:HOURLY, models:m.id})))),
-    Promise.allSettled(ENSEMBLES.map(e => getJSON(buildUrl('https://ensemble-api.open-meteo.com/v1/ensemble', p, {daily:'precipitation_sum', past_days:PAST, models:e.id})))),
+    Promise.allSettled(ENSEMBLES.map(e => getJSON(buildUrl(ENS, p, {daily:'precipitation_sum', past_days:PAST, models:e.id})))),
     getJSON(buildUrl(FC, p, {daily:'precipitation_sum,et0_fao_evapotranspiration', past_days:PAST, forecast_days:1})).catch(() => null),
+    Promise.allSettled(ENSEMBLES.map(e => getJSON(buildUrl(ENS, p, {hourly:'precipitation', forecast_days:HOUR_DAYS, models:e.id})))),
   ]);
 
   // dates: from today, the longest daily series among all answers (ensembles also bring past days)
@@ -485,6 +527,7 @@ async function load(p){
   const today = okDet[0].value.daily.time[0];
   const all = [...det, ...ens].filter(r => r.status==='fulfilled');
   const dates = all.map(r => r.value.daily.time.filter(t => t >= today)).sort((a,b)=>b.length-a.length)[0].slice(0, DAYS);
+  const hTimes = dates.slice(0, HOUR_DAYS).flatMap(t => Array.from({length:24}, (_,k) => `${t}T${String(k).padStart(2,'0')}:00`));
 
   const models = MODELS.map((m,i) => {
     const r = det[i];
@@ -507,11 +550,19 @@ async function load(p){
     const windAt = k => (w8 && w8[k]!=null) ? w8[k]
       : (w85 && w70 && w85[k]!=null && w70[k]!=null) ? 0.69*w85[k] + 0.31*w70[k] : null;
     const w800 = dates.map(t => h?.time ? dayMax(h, t, 8, 19, windAt) : null);
+    // hour by hour for the first days
+    let hr = null;
+    if(h?.time){
+      const pos = new Map(h.time.map((ts,k) => [ts,k]));
+      const col = arr => hTimes.map(ts => { const k = pos.get(ts); return arr && k!=null ? arr[k] : null; });
+      hr = {precip:col(pick(h,'precipitation')), gust:col(pick(h,'wind_gusts_10m')), temp:col(pick(h,'temperature_2m')),
+            cloud:col(pick(h,'cloud_cover')), fz:col(fh), w800:hTimes.map(ts => { const k = pos.get(ts); return k!=null ? windAt(k) : null; })};
+    }
     return {...m, ok:true,
       tmax:get('temperature_2m_max'), tmin:get('temperature_2m_min'),
       precip:get('precipitation_sum'), phours:get('precipitation_hours'),
       wind:get('wind_speed_10m_max'), gust:get('wind_gusts_10m_max'),
-      sun:get('sunshine_duration').map(s => s==null?null:s/3600), et0:get('et0_fao_evapotranspiration'), fz, w800};
+      sun:get('sunshine_duration').map(s => s==null?null:s/3600), et0:get('et0_fao_evapotranspiration'), fz, w800, hr};
   });
 
   // drying potential per date: past days from the best-match model, future days = median of the models
@@ -551,7 +602,19 @@ async function load(p){
     return {...e, ok:true, n:keys.length, prob, climb, wall};
   });
 
-  return {place:p, dates, models, ensembles, at:new Date().toISOString(), v:2};
+  // hourly probability of rain (≥ RAIN_H mm/h): % of scenarios, averaged over the systems
+  const hProbs = ensH.filter(r => r.status==='fulfilled').map(r => {
+    const d = r.value.hourly, keys = Object.keys(d).filter(k => k.startsWith('precipitation'));
+    const pos = new Map(d.time.map((ts,k) => [ts,k]));
+    return hTimes.map(ts => {
+      const k = pos.get(ts); if(k==null) return null;
+      const v = keys.map(x => d[x][k]).filter(x => x!=null);
+      return v.length >= 5 ? 100 * v.filter(x => x >= RAIN_H).length / v.length : null;
+    });
+  });
+  const hourly = {time:hTimes, prob:hTimes.map((_,i) => { const v = hProbs.map(a => a[i]).filter(x => x!=null); return v.length ? v.reduce((a,b)=>a+b,0)/v.length : null; })};
+
+  return {place:p, dates, models, ensembles, hourly, at:new Date().toISOString(), v:3};
 }
 
 // ---------- analysis ----------
@@ -599,6 +662,103 @@ function analyse(data){
 }
 const wallLabel = w => w==null ? '—' : w <= WALL_OK ? 'Seca' : w <= WALL_WET ? 'Húmeda' : 'Mojada';
 
+// ---------- hour by hour ----------
+// Median of the models + scenario probability for every hour of the first HOUR_DAYS days.
+function hourRows(data){
+  if(!data.hourly) return null;
+  const ok = data.models.filter(m => m.ok && m.hr);
+  if(!ok.length) return null;
+  const med = (k,i) => median(ok.map(m => m.hr[k][i]));
+  return data.hourly.time.map((ts,i) => {
+    const pr = ok.map(m => m.hr.precip[i]).filter(x => x!=null);
+    const r = {ts, date:ts.slice(0,10), h:+ts.slice(11,13), prob:data.hourly.prob[i],
+      mm:median(pr), mmMax:pr.length ? Math.max(...pr) : null,
+      w800:med('w800',i), gust:med('gust',i), temp:med('temp',i), cloud:med('cloud',i), fz:med('fz',i)};
+    r.rain = (r.prob ?? 0) >= H_RAIN_PROB || (r.mm ?? 0) >= H_RAIN_MM;
+    r.dry = r.prob!=null ? (r.prob < H_DRY_PROB && (r.mm ?? 0) < H_DRY_MM) : (r.mm!=null && r.mm < H_DRY_MM);
+    r.windy = (r.w800 ?? 0) >= WIND_MID;
+    r.good = r.h >= H_FROM && r.h <= H_TO && r.dry && !r.windy;
+    return r;
+  });
+}
+// "7–11 h, 15–20 h" from a list of hours
+function hourRanges(hrs){
+  const out = []; let a = null, b = null;
+  for(const h of hrs){ if(a==null){ a = b = h; } else if(h === b+1){ b = h; } else { out.push([a,b]); a = b = h; } }
+  if(a!=null) out.push([a,b]);
+  return out;
+}
+const fmtRanges = rs => rs.map(([a,b]) => a===b ? `${a} h` : `${a}–${b+1} h`).join(', ');
+function daySummary(hr, date){
+  const d = hr.filter(r => r.date === date);
+  if(!d.length) return null;
+  const good = hourRanges(d.filter(r => r.good).map(r => r.h));
+  const best = [...good].sort((x,y) => (y[1]-y[0]) - (x[1]-x[0]))[0] || null;
+  const rain = hourRanges(d.filter(r => r.rain).map(r => r.h));
+  const windy = hourRanges(d.filter(r => r.windy && r.h >= H_FROM && r.h <= H_TO).map(r => r.h));
+  const wmax = d.filter(r => r.w800!=null).sort((x,y) => y.w800 - x.w800)[0];
+  const mm = d.reduce((s,r) => s + (r.mm ?? 0), 0);
+  return {best, good, rain, windy, wmax, mm};
+}
+
+let hourDay = 0;
+function renderHourly(data){
+  const hr = hourRows(data);
+  $('hourCard').hidden = !hr;
+  if(!hr) return;
+  const days = data.dates.slice(0, HOUR_DAYS);
+  if(hourDay >= days.length) hourDay = 0;
+  const names = ['Hoy','Mañana'];
+  $('hourTabs').innerHTML = days.map((t,i) => `<button data-i="${i}" class="${i===hourDay?'on':''}">${names[i] ?? dayLabel(t)}</button>`).join('');
+  const date = days[hourDay], d = hr.filter(r => r.date === date), s = daySummary(hr, date);
+
+  $('hourSum').innerHTML = `
+    <span>Día</span><b style="text-transform:capitalize">${dayLong(date)}</b>
+    <span>Mejor horario</span><b class="${s.best?'ok':''}">${s.best ? `${s.best[0]}–${s.best[1]+1} h` + (s.good.length>1 ? ` <span class="muted" style="font-weight:400">(también ${fmtRanges(s.good.filter(g => g!==s.best))})</span>` : '') : 'Sin horas secas con viento moderado entre 7 y 20 h'}</b>
+    <span>Lluvia probable</span><b class="${s.rain.length?'rain':''}">${s.rain.length ? fmtRanges(s.rain) : 'Ninguna hora'} <span class="muted" style="font-weight:400">· ${fmt(s.mm,1)} mm en el día</span></b>
+    <span>Viento fuerte a 2.000 m</span><b class="${s.windy.length?'windy':''}">${s.windy.length ? fmtRanges(s.windy) : 'No'}${s.wmax ? ` <span class="muted" style="font-weight:400">· máx ${fmt(s.wmax.w800)} km/h a las ${s.wmax.h} h</span>` : ''}</b>`;
+
+  // table: hours as columns
+  const cell = (r, v, style='') => `<td class="${r.h<H_FROM||r.h>H_TO?'night':''}${r.good?' okh':''}" style="${style}">${v}</td>`;
+  const rowsDef = [
+    ['Lluvia mm', r => cell(r, r.mm==null?'—':(r.mm<0.05?'0':fmt(r.mm,1)), r.mm ? `background:rgba(79,140,255,${Math.min(r.mm/3,1)*0.7})` : '')],
+    ['Prob. lluvia', r => cell(r, r.prob==null?'—':Math.round(r.prob)+'%', r.prob!=null ? `background:rgba(79,140,255,${r.prob/100*0.45})` : '')],
+    ['Viento 2.000 m', r => cell(r, fmt(r.w800), (r.w800??0)>=WIND_BAD ? 'background:rgba(255,107,107,.45)' : (r.w800??0)>=WIND_MID ? 'background:rgba(242,184,75,.4)' : '')],
+    ['Ráfagas 10 m', r => cell(r, fmt(r.gust), (r.gust??0)>=60 ? 'color:var(--bad)' : '')],
+    ['Temp. °C', r => cell(r, fmt(r.temp))],
+    ['Nubes %', r => cell(r, fmt(r.cloud), r.cloud!=null ? `background:rgba(200,210,220,${r.cloud/100*0.25})` : '')],
+    ['Isoterma 0° m', r => cell(r, r.fz==null ? '—' : fmt(r.fz/100)+'00')],
+  ];
+  $('hourTable').innerHTML = `<thead><tr><th>Hora</th>${d.map(r => `<th class="${r.h<H_FROM||r.h>H_TO?'night':''}">${r.h}</th>`).join('')}</tr></thead><tbody>`
+    + rowsDef.map(([name, f]) => `<tr><td>${name}</td>${d.map(f).join('')}</tr>`).join('') + '</tbody>';
+
+  // charts
+  const labels = d.map(r => `${r.h} h`);
+  const small = window.innerWidth < 560;
+  const rainCfg = print => ({
+    data:{labels, datasets:[
+      {type:'bar', label:'Lluvia mm/h (mediana)', data:d.map(r => r.mm), backgroundColor:print?'#3b82f6':'#4f8cffcc', borderRadius:2, yAxisID:'y', grouped:false, order:2},
+      {type:'bar', label:'Máx. de los modelos', data:d.map(r => r.mmMax), backgroundColor:print?'rgba(59,130,246,.22)':'rgba(124,196,255,.22)', borderRadius:2, yAxisID:'y', grouped:false, order:3},
+      {type:'line', label:'Prob. lluvia', data:d.map(r => r.prob), borderColor:print?'#111':'#ffffff', backgroundColor:print?'#111':'#ffffff', borderDash:[5,4], yAxisID:'y2', tension:.3, pointRadius:0, order:1},
+    ]},
+    options:chartOptions(print, small, {y:{title:{display:true,text:'mm/h'}, beginAtZero:true, suggestedMax:1},
+      y2:{position:'right', min:0, max:100, grid:{drawOnChartArea:false}, title:{display:true,text:'Prob. %'}}})
+  });
+  const windCfg = print => ({
+    data:{labels, datasets:[
+      {type:'line', label:'Viento 2.000 m', data:d.map(r => r.w800), borderColor:print?'#d97706':'#f2b84b', backgroundColor:print?'#d97706':'#f2b84b', tension:.3, pointRadius:0, yAxisID:'y'},
+      {type:'line', label:'Ráfagas 10 m', data:d.map(r => r.gust), borderColor:print?'#64748b':'#b7c2cf', backgroundColor:print?'#64748b':'#b7c2cf', borderDash:[4,3], tension:.3, pointRadius:0, yAxisID:'y'},
+      {type:'line', label:`Límite dudosa (${WIND_MID})`, data:d.map(() => WIND_MID), borderColor:'rgba(242,184,75,.6)', borderWidth:1, pointRadius:0, borderDash:[2,4], yAxisID:'y'},
+      {type:'line', label:`Límite mala (${WIND_BAD})`, data:d.map(() => WIND_BAD), borderColor:'rgba(255,107,107,.7)', borderWidth:1, pointRadius:0, borderDash:[2,4], yAxisID:'y'},
+    ]},
+    options:chartOptions(print, small, {y:{title:{display:true,text:'km/h'}, beginAtZero:true, suggestedMax:WIND_BAD+10}})
+  });
+  charts.hr?.destroy(); charts.hr = new Chart($('cHourRain'), rainCfg(false));
+  charts.hw?.destroy(); charts.hw = new Chart($('cHourWind'), windCfg(false));
+  printImage('cHourRain', rainCfg(true));
+  printImage('cHourWind', windCfg(true));
+}
+
 
 // ---------- icons ----------
 const ICON = {
@@ -643,9 +803,17 @@ function render(data){
   $('todayV').innerHTML = `${fmt(t0.tmax)}° / ${fmt(t0.tmin)}° · <span style="color:${COLOR[t0.status]}">${LABEL[t0.status]}</span>`;
   $('todayS').textContent = `Escalable ${t0.climb==null?'—':Math.round(t0.climb)+' %'} · pared ${wallLabel(t0.wall).toLowerCase()} · lluvia ${fmt(t0.pMed,1)} mm · viento 2.000 m ${fmt(t0.w800)} km/h`;
 
-  // day cards
+  // day cards (the first HOUR_DAYS also say at what time it is dry, and open the hour-by-hour detail)
+  const hr = hourRows(data);
+  const hrsLine = date => {
+    const s = hr && daySummary(hr, date);
+    if(!s) return '';
+    const parts = [s.best ? `<i>Seco ${s.best[0]}–${s.best[1]+1} h</i>` : 'Sin horas secas'];
+    if(s.rain.length) parts.push(`lluvia ${fmtRanges(s.rain)}`);
+    return `<div class="hrs">🕐 ${parts.join(' · ')}</div>`;
+  };
   $('days').innerHTML = rows.map((r,i) => `
-    <div class="day${i>=10?' far':''}" style="--c:${COLOR[r.status]}" title="${i>=10?'Pronóstico lejano: solo tendencia. ':''}${r.why.join(' · ')}">
+    <div class="day${i>=10?' far':''}${hr && i<HOUR_DAYS?' tap':''}" data-i="${i}" style="--c:${COLOR[r.status]}" title="${i>=10?'Pronóstico lejano: solo tendencia. ':''}${r.why.join(' · ')}">
       <div class="d">${dayLabel(r.date)}</div>
       <span class="badge">${LABEL[r.status]}</span>
       ${iconFor(r)}
@@ -662,8 +830,10 @@ function render(data){
         <span>Isoterma 0°</span><b>${r.fz==null?'—':fmt(r.fz)+' m'}</b>
         <span>Sol</span><b>${fmt(r.sun,1)} h</b>`}
       </div>
+      ${i < HOUR_DAYS ? hrsLine(r.date) : ''}
       ${r.why.length > 1 ? `<div class="why">⚠ ${r.why.slice(1).join(' · ')}</div>` : ''}
     </div>`).join('');
+  renderHourly(data);
 
   // per-model table
   let t = '<thead><tr><th>Modelo</th>' + data.dates.map(d=>`<th>${dayLabel(d)}</th>`).join('') + '</tr></thead><tbody>';
@@ -989,7 +1159,7 @@ function setPlace(p){
 
 async function run(){
   if(view==='history') runHistory();
-  const key = 'pronostico2_'+current.key+'_'+DAYS;
+  const key = 'pronostico3_'+current.key+'_'+DAYS;
   updateRangeUI();
   $('days').innerHTML = '<div class="loading">Cargando modelos…</div>';
   try{
@@ -1034,6 +1204,15 @@ $('range').addEventListener('click', e => {
 });
 $('wprod').addEventListener('change', renderWindy);
 $('wover').addEventListener('change', renderWindy);
+$('hourTabs').addEventListener('click', e => {
+  const b = e.target.closest('button'); if(!b || !lastData) return;
+  hourDay = +b.dataset.i; renderHourly(lastData);
+});
+$('days').addEventListener('click', e => {
+  const c = e.target.closest('.day.tap'); if(!c || !lastData) return;
+  hourDay = +c.dataset.i; renderHourly(lastData);
+  $('hourCard').scrollIntoView({behavior:'smooth', block:'start'});
+});
 
 // ---------- background ----------
 const BACKGROUNDS = [
