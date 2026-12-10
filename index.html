@@ -121,6 +121,8 @@
   .xbtn{border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:var(--ink);padding:7px 13px;border-radius:999px;cursor:pointer;font:inherit;font-weight:500}
   .xbtn:hover{border-color:#fff}
   .printonly{display:none}
+  table.printtable{display:none}
+  img.pimg{display:none}
   @media print{
     @page{size:A4;margin:12mm}
     html,body{background:#fff!important;color:#111!important}
@@ -141,10 +143,22 @@
     .meta{font-size:10px}
     .caution{color:#7a4b00;background:#fff6e0}
     .grid2{grid-template-columns:1fr!important}
-    .chart{height:230px}
-    .chart canvas{width:100%!important;max-width:100%!important;height:230px!important}
-    #byModel{table-layout:fixed;width:100%}
-    #byModel th,#byModel td{white-space:normal;word-break:break-word}
+    *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    .chart{height:auto!important}
+    .chart canvas{display:none!important}
+    .chart img.pimg{display:block!important;width:100%;height:auto}
+    .card:has(.chart){break-inside:avoid;page-break-inside:avoid}
+    .card:has(#byModel){break-before:page}
+    .scroll:has(#byModel){display:none!important}
+    table.printtable{display:table!important;width:100%;table-layout:fixed;border-collapse:collapse;font-size:10.5px}
+    .printtable th,.printtable td{padding:4px 3px;border:1px solid #ccc;text-align:center;white-space:normal;line-height:1.2}
+    .printtable thead th{font-size:9.5px;color:#333;text-transform:none;background:#f2f4f7!important}
+    .printtable thead th.grp{font-size:10px;color:#111;background:#e6eaf0!important}
+    .printtable td:first-child,.printtable th:first-child{text-align:left;width:76px;white-space:nowrap;text-transform:capitalize}
+    .printtable td.st{font-weight:700;color:#111}
+    .printtable td.ens{color:#333;background:#fafafa}
+    .printtable tr.far td:first-child::after{content:" ⚠";color:#b7791f}
+    .printtable tbody tr{break-inside:avoid}
     .scroll{overflow:visible}
     .scroll th:first-child,.scroll td:first-child{position:static;background:#fff!important;box-shadow:none}
     table{font-size:10px} th,td{padding:4px}
@@ -298,6 +312,7 @@
     <h2>Detalle por modelo</h2>
     <p class="hint">Lluvia en mm/día (más azul = más lluvia). “—” = el modelo no llega tan lejos.</p>
     <div class="scroll"><table id="byModel"></table></div>
+    <table id="printTable" class="printtable"></table>
   </section>
 
   <section class="card">
@@ -492,6 +507,7 @@ function iconFor(r){
 }
 const COLOR = {g:'var(--good)', m:'var(--mid)', b:'var(--bad)', n:'var(--none)'};
 const LABEL = {g:'Buena', m:'Dudosa', b:'Mala', n:'Sin datos'};
+const COLOR_PRINT = {g:'#bfeed8', m:'#fbe3b3', b:'#ffc9c9', n:'#e3e7ec'};
 const dayLong = iso => new Date(iso+'T12:00:00').toLocaleDateString('es-CL',{weekday:'short', day:'numeric', month:'short'});
 
 // ---------- render ----------
@@ -553,37 +569,54 @@ function render(data){
   }
   $('byModel').innerHTML = t + '</tbody>';
 
+  // print-only table: one row per day, one column per model (fits an A4 page)
+  const okM = data.models.filter(m=>m.ok), okE = data.ensembles.filter(e=>e.ok);
+  let pt = `<thead><tr><th rowspan="2">Día</th><th rowspan="2">Escalada</th>`
+    + (okM.length ? `<th class="grp" colspan="${okM.length}">Lluvia por modelo (mm/día)</th>` : '')
+    + (okE.length ? `<th class="grp" colspan="${okE.length}">Prob. de lluvia ≥1 mm</th>` : '') + '</tr><tr>'
+    + okM.map(m=>`<th><i class="dot" style="background:${m.color};margin-right:3px"></i>${m.name.replace('ECMWF ','')}</th>`).join('')
+    + okE.map(e=>`<th>${e.name}</th>`).join('') + '</tr></thead><tbody>';
+  rows.forEach((r,i) => {
+    pt += `<tr class="${i>=10?'far':''}"><td>${dayLabel(r.date)}</td><td class="st" style="background:${COLOR_PRINT[r.status]}">${LABEL[r.status]}</td>`;
+    pt += okM.map(m => { const v = m.precip[i]; return `<td style="${v==null?'':`background:rgba(79,140,255,${Math.min(v/20,1)*0.7})`}">${fmt(v,1)}</td>`; }).join('');
+    pt += okE.map(e => { const v = e.prob[i]; return `<td class="ens">${v==null?'—':Math.round(v)+' %'}</td>`; }).join('');
+    pt += '</tr>';
+  });
+  $('printTable').innerHTML = pt + '</tbody>';
+
   // charts
   const labels = data.dates.map(dayLabel);
   Chart.defaults.color = '#b7c2cf';
   Chart.defaults.borderColor = 'rgba(255,255,255,.08)';
   Chart.defaults.font.family = 'Inter, system-ui, sans-serif';
   const small = window.innerWidth < 560;
-  const legend = {position:'bottom', labels:{boxWidth:small?8:10, boxHeight:small?8:10, usePointStyle:true, pointStyle:'circle', padding:small?8:14, font:{size:small?10.5:12}}};
   Chart.defaults.font.size = small ? 10.5 : 12;
 
-  charts.p?.destroy();
-  charts.p = new Chart($('cPrecip'), {
+  // print=true builds a light-theme version, drawn off-screen as a sharp image for the PDF
+  const precipCfg = print => ({
     data:{labels, datasets:[
       ...data.models.filter(m=>m.ok).map(m=>({type:'bar', label:m.name, data:m.precip, backgroundColor:m.color+'cc', borderRadius:3, yAxisID:'y'})),
-      {type:'line', label:'Prob. escenarios', data:rows.map(r=>r.prob), borderColor:'#ffffff', backgroundColor:'#ffffff', borderDash:[5,4], yAxisID:'y2', tension:.3, pointRadius:3}
+      {type:'line', label:'Prob. escenarios', data:rows.map(r=>r.prob), borderColor:print?'#111':'#ffffff', backgroundColor:print?'#111':'#ffffff', borderDash:[5,4], yAxisID:'y2', tension:.3, pointRadius:3}
     ]},
-    options:{maintainAspectRatio:false, interaction:{mode:'index', intersect:false}, plugins:{legend},
-      scales:{x:{grid:{display:false}}, y:{title:{display:true,text:'mm/día'}, beginAtZero:true},
-              y2:{position:'right', min:0, max:100, grid:{drawOnChartArea:false}, title:{display:true,text:'%'}}}}
+    options:chartOptions(print, small, {y:{title:{display:true,text:'mm/día'}, beginAtZero:true},
+      y2:{position:'right', min:0, max:100, grid:{drawOnChartArea:false}, title:{display:true,text:'Prob. %'}}})
   });
-
-  charts.t?.destroy();
-  charts.t = new Chart($('cTemp'), {
+  const tempCfg = print => ({
     data:{labels, datasets:[
       {type:'line', label:'Máxima °C', data:rows.map(r=>r.tmax), borderColor:'#ff8a65', backgroundColor:'#ff8a65', tension:.35, yAxisID:'y'},
-      {type:'line', label:'Mínima °C', data:rows.map(r=>r.tmin), borderColor:'#7cc4ff', backgroundColor:'rgba(124,196,255,.15)', fill:'-1', tension:.35, yAxisID:'y'},
-      {type:'line', label:'Isoterma 0 °C (m)', data:rows.map(r=>r.fz), borderColor:'#c3a6ff', backgroundColor:'#c3a6ff', borderDash:[4,4], tension:.35, yAxisID:'y2', pointRadius:2},
+      {type:'line', label:'Mínima °C', data:rows.map(r=>r.tmin), borderColor:print?'#3b8fd9':'#7cc4ff', backgroundColor:'rgba(124,196,255,.15)', fill:'-1', tension:.35, yAxisID:'y'},
+      {type:'line', label:'Isoterma 0 °C (m)', data:rows.map(r=>r.fz), borderColor:print?'#8b5cf6':'#c3a6ff', backgroundColor:print?'#8b5cf6':'#c3a6ff', borderDash:[4,4], tension:.35, yAxisID:'y2', pointRadius:2},
     ]},
-    options:{maintainAspectRatio:false, interaction:{mode:'index', intersect:false}, plugins:{legend},
-      scales:{x:{grid:{display:false}}, y:{title:{display:true,text:'°C'}},
-              y2:{position:'right', grid:{drawOnChartArea:false}, title:{display:true,text:'m'}}}}
+    options:chartOptions(print, small, {y:{title:{display:true,text:'°C'}},
+      y2:{position:'right', grid:{drawOnChartArea:false}, title:{display:true,text:'Isoterma m'}}})
   });
+
+  charts.p?.destroy();
+  charts.p = new Chart($('cPrecip'), precipCfg(false));
+  charts.t?.destroy();
+  charts.t = new Chart($('cTemp'), tempCfg(false));
+  printImage('cPrecip', precipCfg(true));
+  printImage('cTemp', tempCfg(true));
 
   renderWindy(); renderLinks();
 }
@@ -701,18 +734,52 @@ function exportPdf(){
   if(!lastData){ $('xMsg').textContent = 'Espera a que carguen los datos.'; return; }
   ({xPdf:exportPdf, xCsv:exportCsv, xTxt:exportText})[id]();
 }));
-function chartTheme(print){
-  Object.values(charts).forEach(c => {
-    if(!c) return;
-    const txt = print ? '#333' : '#b7c2cf', grid = print ? 'rgba(0,0,0,.1)' : 'rgba(255,255,255,.08)';
-    Object.values(c.options.scales).forEach(sc => { sc.ticks = {...sc.ticks, color:txt}; sc.title = {...sc.title, color:txt}; sc.grid = {...sc.grid, color:grid}; });
-    c.options.plugins.legend.labels.color = txt;
-    c.data.datasets.forEach(d => { if(d.label==='Prob. escenarios'){ d.borderColor = d.backgroundColor = print ? '#111' : '#ffffff'; } });
-    c.update('none'); c.resize();
-  });
+// ---------- charts: shared options + print images ----------
+function chartOptions(print, small, scales){
+  const txt = print ? '#222' : '#b7c2cf', grid = print ? 'rgba(0,0,0,.12)' : 'rgba(255,255,255,.08)';
+  const fs = print ? 12 : (small ? 10.5 : 12);
+  const font = {size:fs, family:'Inter, system-ui, sans-serif'};
+  const o = {
+    maintainAspectRatio:false, interaction:{mode:'index', intersect:false},
+    plugins:{legend:{position:'bottom', labels:{color:txt, font, boxWidth:print?11:(small?8:10), boxHeight:print?11:(small?8:10), usePointStyle:true, pointStyle:'circle', padding:print?14:(small?8:14)}}},
+    scales:{x:{grid:{display:false}, ticks:{color:txt, font}}, ...scales},
+  };
+  for(const [k,sc] of Object.entries(o.scales)){
+    sc.ticks = {...sc.ticks, color:txt, font};
+    if(sc.title) sc.title = {...sc.title, color:txt, font:{...font, weight:'600'}};
+    if(k!=='x') sc.grid = {...sc.grid, color:grid};
+  }
+  if(print){
+    o.responsive = false; o.animation = false; o.devicePixelRatio = 3;
+    o.scales.x.grid = {display:false};
+    o.scales.x.ticks = {...o.scales.x.ticks, autoSkip:false, maxRotation:45,
+      // "jue, 10-12" -> "jue 10" so that 20 days fit without overlapping
+      callback(v){ return this.getLabelForValue(v).replace(',', '').replace(/-\d+$/, ''); }};
+  }
+  return o;
 }
-window.addEventListener('beforeprint', () => chartTheme(true));
-window.addEventListener('afterprint', () => chartTheme(false));
+// Draws the chart off-screen at a fixed size and 3x resolution, and puts it as an <img> that
+// only shows when printing. Images scale cleanly to the page, unlike a live canvas.
+const PRINT_W = 760, PRINT_H = 340;
+function printImage(canvasId, cfg){
+  const box = $(canvasId).parentElement;
+  let img = box.querySelector('img.pimg');
+  if(!img){ img = document.createElement('img'); img.className = 'pimg'; img.alt = ''; box.appendChild(img); }
+  const holder = document.createElement('div');
+  holder.style.cssText = `position:fixed;left:-10000px;top:0;width:${PRINT_W}px;height:${PRINT_H}px`;
+  const cv = document.createElement('canvas'); cv.width = PRINT_W; cv.height = PRINT_H;
+  holder.appendChild(cv); document.body.appendChild(holder);
+  try{
+    cfg.data.datasets.forEach(d => { if(d.type==='line') d.borderWidth = 2.5; });
+    const c = new Chart(cv, cfg);
+    // white background so the PDF never shows a transparent/dark chart
+    const ctx = c.ctx; ctx.save(); ctx.globalCompositeOperation = 'destination-over'; ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, cv.width, cv.height); ctx.restore();
+    img.src = cv.toDataURL('image/png');
+    c.destroy();
+  }catch(e){ img.removeAttribute('src'); }
+  holder.remove();
+}
 
 // ---------- range ----------
 function updateRangeUI(){
