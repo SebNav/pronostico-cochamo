@@ -165,6 +165,27 @@
     footer{color:#555}
     a{color:#111}
   }
+  .hstats{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+  .stat{background:var(--glass-2);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+  .stat b{display:block;font-family:Fraunces,Georgia,serif;font-size:24px;font-weight:600}
+  .stat span{color:var(--muted);font-size:12.5px}
+  .stat.now{border-color:var(--good)} .stat.now b{color:var(--good)}
+  .cal{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px}
+  .cday{border-radius:9px;padding:6px 4px;text-align:center;border:2px solid transparent;font-variant-numeric:tabular-nums}
+  .cday .cd{display:block;font-size:11px;color:var(--muted);text-transform:capitalize}
+  .cday .cm{display:block;font-weight:600;font-size:14px}
+  .cday.dry{background:rgba(60,207,142,.18)} .cday.light{background:rgba(242,184,75,.22)} .cday.wet{background:rgba(255,107,107,.25)}
+  .cday.inwin{border-color:rgba(255,255,255,.85)}
+  .wins{display:grid;gap:12px}
+  .win{background:var(--glass-2);border:1px solid var(--line);border-left:4px solid var(--good);border-radius:12px;padding:14px}
+  .wh{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-bottom:8px}
+  .wh b{font-size:16px;display:inline-block}
+  .wh b::first-letter{text-transform:uppercase}
+  .pill2{background:var(--good);color:#0d141c;border-radius:999px;padding:2px 10px;font-size:12px;font-weight:700}
+  .wgrid{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:13.5px}
+  .wgrid span{color:var(--muted)} .wgrid b{font-weight:500} .wgrid small{color:var(--muted)}
+  body[data-view=history] .hero-row, body[data-view=history] .export, body[data-view=history] #stamp{display:none}
+  @media (max-width:560px){.cal{grid-template-columns:repeat(7,1fr);gap:4px}.cday{padding:5px 2px}.cday .cm{font-size:12.5px}.wgrid{grid-template-columns:1fr;gap:0}.wgrid b{margin-bottom:6px}.stat b{font-size:20px}}
   .bgpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px}
   .bgpick button{position:relative;border:2px solid transparent;border-radius:12px;padding:0;overflow:hidden;cursor:pointer;background:#1d2630;aspect-ratio:16/10;color:var(--ink);font:inherit}
   .bgpick button img{width:100%;height:100%;object-fit:cover;display:block;color:transparent;font-size:0}
@@ -185,6 +206,7 @@
   <div class="controls">
     <div class="seg" id="views">
       <button class="on" data-view="forecast">Pronóstico</button>
+      <button data-view="history">Ventanas pasadas</button>
       <button data-view="models">Sobre los modelos</button>
     </div>
   </div>
@@ -272,6 +294,24 @@
     </ul>
   </section>
 
+</main>
+
+<main id="view-history" hidden>
+  <section class="card">
+    <h2>Ventanas del último mes</h2>
+    <p class="hint">Días secos seguidos en los últimos 31 días en <span id="hPlace"></span>. Una ventana son 2 o más días seguidos con menos de 1 mm de lluvia; el primer día sirve para que la pared se seque.</p>
+    <div class="hstats" id="hStats"><div class="loading">Cargando historial…</div></div>
+  </section>
+  <section class="card">
+    <h2>Calendario de lluvia</h2>
+    <p class="hint">Milímetros por día. Verde: seco (&lt;1 mm) · amarillo: lluvia débil (1–5 mm) · rojo: lluvia (≥5 mm). Recuadro blanco: día dentro de una ventana.</p>
+    <div class="cal" id="hCal"></div>
+  </section>
+  <section class="card">
+    <h2>Detalle de cada ventana</h2>
+    <div class="wins" id="hWins"></div>
+    <p class="sub" style="margin-top:12px">Datos estimados por los modelos para los días pasados (Open-Meteo, el mejor modelo disponible para el punto), no mediciones de una estación en el valle. En la montaña la lluvia real puede ser mayor.</p>
+  </section>
 </main>
 
 <main id="view-forecast">
@@ -781,6 +821,79 @@ function printImage(canvasId, cfg){
   holder.remove();
 }
 
+// ---------- history (last month) ----------
+let view = 'forecast';
+const DRY = 1, WET = 5;
+async function runHistory(){
+  const p = current, key = 'historial_'+p.key+'_'+p.lat+'_'+p.lon+'_'+(p.elev??'');
+  $('hPlace').textContent = p.name;
+  $('hStats').innerHTML = '<div class="loading">Cargando historial…</div>'; $('hCal').innerHTML = ''; $('hWins').innerHTML = '';
+  let h;
+  try{
+    const j = await getJSON(buildUrl('https://api.open-meteo.com/v1/forecast', p, {
+      daily:'precipitation_sum,precipitation_hours,temperature_2m_max,temperature_2m_min,wind_gusts_10m_max,sunshine_duration',
+      past_days:31, forecast_days:1 }));
+    const d = j.daily, today = new Date().toLocaleDateString('en-CA',{timeZone:TZ});
+    h = d.time.map((t,i) => ({date:t, mm:d.precipitation_sum[i], hrs:d.precipitation_hours[i], tmax:d.temperature_2m_max[i], tmin:d.temperature_2m_min[i],
+      gust:d.wind_gusts_10m_max[i], sun:d.sunshine_duration[i]==null?null:d.sunshine_duration[i]/3600})).filter(x => x.date < today && x.mm!=null);
+    try{ localStorage.setItem(key, JSON.stringify({h, at:new Date().toISOString()})); }catch(e){}
+  }catch(err){
+    try{ h = JSON.parse(localStorage.getItem(key)).h; }catch(e){}
+    if(!h){ $('hStats').innerHTML = `<div class="loading warn">No se pudo cargar el historial: ${err.message}</div>`; return; }
+  }
+  renderHistory(h);
+}
+function findWindows(h){
+  const w = []; let s = -1;
+  for(let i=0;i<=h.length;i++){
+    const dry = i<h.length && h[i].mm < DRY;
+    if(dry && s<0) s = i;
+    if(!dry && s>=0){ if(i-s >= 2) w.push([s,i-1]); s = -1; }
+  }
+  return w;
+}
+function renderHistory(h){
+  const wins = findWindows(h);
+  const inWin = new Set(); wins.forEach(([a,b]) => { for(let i=a;i<=b;i++) inWin.add(i); });
+  const dryDays = h.filter(x => x.mm < DRY).length, total = h.reduce((a,x)=>a+x.mm,0);
+  const longest = wins.reduce((m,[a,b]) => Math.max(m,b-a+1), 0);
+  const ongoing = wins.length && wins[wins.length-1][1] === h.length-1;
+  const sd = iso => new Date(iso+'T12:00:00').toLocaleDateString('es-CL',{weekday:'short', day:'numeric', month:'short'});
+  $('hStats').innerHTML = `
+    <div class="stat"><b>${wins.length}</b><span>ventanas</span></div>
+    <div class="stat"><b>${longest || '—'}</b><span>días, la más larga</span></div>
+    <div class="stat"><b>${dryDays}/${h.length}</b><span>días secos</span></div>
+    <div class="stat"><b>${Math.round(total)} mm</b><span>lluvia total</span></div>
+    ${ongoing ? `<div class="stat now"><b>En curso</b><span>${h.length-1-wins[wins.length-1][0]+1} días secos seguidos hasta ayer</span></div>` : ''}`;
+  $('hCal').innerHTML = h.map((x,i) => {
+    const c = x.mm < DRY ? 'dry' : x.mm < WET ? 'light' : 'wet';
+    const d = new Date(x.date+'T12:00:00');
+    return `<div class="cday ${c}${inWin.has(i)?' inwin':''}" title="${sd(x.date)}: ${fmt(x.mm,1)} mm">
+      <span class="cd">${d.toLocaleDateString('es-CL',{weekday:'narrow'})} ${d.getDate()}</span><span class="cm">${x.mm<0.1?'0':fmt(x.mm, x.mm<10?1:0)}</span></div>`;
+  }).join('');
+  if(!wins.length){ $('hWins').innerHTML = '<p class="muted">No hubo dos días secos seguidos en el último mes.</p>'; return; }
+  $('hWins').innerHTML = wins.slice().reverse().map(([a,b]) => {
+    const days = h.slice(a,b+1), n = b-a+1;
+    const rng = (k,d=0) => { const v = days.map(x=>x[k]).filter(x=>x!=null); return v.length ? `${fmt(Math.min(...v),d)}–${fmt(Math.max(...v),d)}` : '—'; };
+    const sunAvg = days.filter(x=>x.sun!=null).reduce((s,x,_,arr)=>s+x.sun/arr.length,0);
+    const gustMax = Math.max(...days.map(x=>x.gust??0));
+    const before = a>0 ? h[a-1] : null, after = b<h.length-1 ? h[b+1] : null;
+    const isNow = b===h.length-1;
+    return `<div class="win">
+      <div class="wh"><b>${sd(h[a].date)} → ${sd(h[b].date)}</b><span class="pill2">${n} días secos${isNow?' · en curso':''}</span></div>
+      <div class="wgrid">
+        <span>Días aptos para escalar</span><b>${n>1 ? (n===2 ? sd(h[a+1].date) : `${sd(h[a+1].date)} → ${sd(h[b].date)}`) : '—'} <small>(${n-1} día${n-1===1?'':'s'})</small></b>
+        <span>Temperatura</span><b>máx ${rng('tmax')} °C · mín ${rng('tmin')} °C</b>
+        <span>Sol</span><b>${fmt(sunAvg,1)} h/día en promedio</b>
+        <span>Ráfagas máx.</span><b class="${gustMax>=60?'warn':''}">${fmt(gustMax)} km/h</b>
+        <span>Lluvia en la ventana</span><b>${fmt(days.reduce((s,x)=>s+x.mm,0),1)} mm</b>
+        <span>Antes</span><b>${before ? `${fmt(before.mm,1)} mm el ${sd(before.date)}` : 'fuera del período'}</b>
+        <span>Después</span><b>${after ? `${fmt(after.mm,1)} mm el ${sd(after.date)}` : isNow ? 'sigue seco hasta ayer' : '—'}</b>
+      </div>
+    </div>`;
+  }).join('');
+}
+
 // ---------- range ----------
 function updateRangeUI(){
   document.querySelectorAll('#range button').forEach(b => b.classList.toggle('on', +b.dataset.d===DAYS));
@@ -800,6 +913,7 @@ function setPlace(p){
 }
 
 async function run(){
+  if(view==='history') runHistory();
   const key = 'pronostico_'+current.key+'_'+DAYS;
   updateRangeUI();
   $('days').innerHTML = '<div class="loading">Cargando modelos…</div>';
@@ -829,10 +943,13 @@ $('go').addEventListener('click', () => {
 $('views').addEventListener('click', e => {
   const v = e.target.dataset.view; if(!v) return;
   document.querySelectorAll('#views button').forEach(b => b.classList.toggle('on', b.dataset.view===v));
+  view = v; document.body.dataset.view = v;
   $('view-forecast').hidden = v!=='forecast';
   $('view-models').hidden = v!=='models';
-  $('placeBar').hidden = v!=='forecast';
+  $('view-history').hidden = v!=='history';
+  $('placeBar').hidden = v==='models';
   if(v==='forecast') Object.values(charts).forEach(c => c && c.resize());
+  if(v==='history') runHistory();
 });
 $('range').addEventListener('click', e => {
   const b = e.target.closest('button'); if(!b) return;
