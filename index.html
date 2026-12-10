@@ -77,6 +77,9 @@
   .meta{display:grid;grid-template-columns:1fr auto;gap:2px 8px;font-size:12.5px;color:var(--muted)}
   .meta b{color:var(--ink);font-weight:600;text-align:right}
   .warn{color:var(--bad)!important}
+  .meta b.wet{color:var(--mid)}
+  .bar.climb i{background:linear-gradient(90deg,#2fb57c,#3ccf8e)}
+  .why{font-size:11.5px;color:var(--faint);margin-top:6px;line-height:1.3}
   .legend{display:flex;flex-wrap:wrap;gap:16px;font-size:12.5px;color:var(--muted);margin-top:14px}
   .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
 
@@ -286,6 +289,9 @@
   <section class="card">
     <h2>Variables de la tabla</h2>
     <ul>
+      <li><b>Escalable:</b> promedio, entre los cuatro sistemas, del % de escenarios en que ese día no llueve (&lt;1 mm) <i>y</i> la pared amanece seca. Se calcula escenario por escenario, así que ya incluye que haya que esperar a que la pared se seque.</li>
+      <li><b>Pared al alba:</b> agua estimada en la roca al empezar el día (mediana de los escenarios). Cada día la lluvia suma milímetros (hasta un tope de 15, cuando la roca se satura) y el secado resta el doble de la evapotranspiración de referencia (ET0), que combina sol, viento, temperatura y humedad. <b>Seca</b> ≤3 mm, <b>húmeda</b> 3–8 mm, <b>mojada</b> &gt;8 mm. Como referencia: 10 mm de lluvia suelen requerir un día de secado; un temporal, dos o tres. Es una estimación: chorreras y grietas pueden seguir mojadas más tiempo.</li>
+      <li><b>Viento 2.000 m:</b> viento máximo entre las 8 y las 19 h a 800 hPa (~1.900–2.000 m, altura de la cumbre), mediana de los modelos. Para ECMWF y JMA se interpola entre 850 y 700 hPa. Desde 45 km/h el día baja a Dudosa; desde 65 km/h, a Mala.</li>
       <li><b>Prob. lluvia:</b> promedio, entre los cuatro sistemas, del % de escenarios con ≥1 mm ese día.</li>
       <li><b>Lluvia mm:</b> mediana de los modelos deterministas y, entre paréntesis, el menor y el mayor valor. Un rango amplio indica que los modelos no se ponen de acuerdo.</li>
       <li><b>Ráfagas:</b> máximo diario a 10 m; en rojo desde 60 km/h. En la arista y la cumbre puede ser bastante más.</li>
@@ -326,19 +332,20 @@
     <div class="caution" id="caution" hidden>
       <b>⚠ Pronóstico de largo plazo, poco preciso.</b> Más allá de unos 10 días los modelos no pueden estimar con precisión la lluvia ni el viento de un día concreto: úsalo solo como tendencia (¿se viene un período lluvioso o seco?). <span id="cautionExtra"></span>
     </div>
-    <p class="hint">La franja de color resume las condiciones para escalar. La barra muestra la probabilidad de lluvia según los escenarios.</p>
+    <p class="hint">La franja de color resume las condiciones para escalar. La barra verde muestra la probabilidad de que el día sea escalable.</p>
     <div class="days" id="days"><div class="loading">Cargando modelos…</div></div>
     <div class="legend">
-      <span><i class="dot" style="background:var(--good)"></i><b>Buena</b>: probabilidad &lt;30 % ese día y el anterior</span>
-      <span><i class="dot" style="background:var(--mid)"></i><b>Dudosa</b>: 30–60 % o llovió el día anterior</span>
-      <span><i class="dot" style="background:var(--bad)"></i><b>Mala</b>: &gt;60 % o mediana ≥5 mm</span>
+      <span><i class="dot" style="background:var(--good)"></i><b>Buena</b>: ≥60 % de escenarios escalables y viento a 2.000 m &lt;45 km/h</span>
+      <span><i class="dot" style="background:var(--mid)"></i><b>Dudosa</b>: 30–60 % escalables, o viento 45–65 km/h</span>
+      <span><i class="dot" style="background:var(--bad)"></i><b>Mala</b>: &lt;30 % escalables, mediana ≥5 mm o viento ≥65 km/h</span>
     </div>
+    <p class="sub" style="margin-top:10px"><b>Escalable</b> = no llueve ese día (&lt;1 mm) y la pared amanece seca. La pared se estima con un balance de agua: la lluvia de los días anteriores la moja y se seca según la evapotranspiración (sol, viento, calor y aire seco). Se calcula en cada uno de los ~140 escenarios de los cuatro sistemas.</p>
   </section>
 
   <div class="grid2">
     <section class="card">
       <h2>Lluvia por modelo</h2>
-      <p class="hint">Barras: mm/día de cada modelo. Línea: probabilidad según los escenarios.</p>
+      <p class="hint">Barras: mm/día de cada modelo. Líneas: probabilidad de lluvia (punteada) y de día escalable (verde), según los escenarios.</p>
       <div class="chart"><canvas id="cPrecip"></canvas></div>
     </section>
     <section class="card">
@@ -407,7 +414,19 @@ const ENSEMBLES = [
 ];
 let DAYS = 10; const TZ = 'America/Santiago';
 try{ const v = +localStorage.getItem('dias'); if([5,10,15,20].includes(v)) DAYS = v; }catch(e){}
-const DAILY = 'temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_hours,wind_speed_10m_max,wind_gusts_10m_max,sunshine_duration';
+const DAILY = 'temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_hours,wind_speed_10m_max,wind_gusts_10m_max,sunshine_duration,et0_fao_evapotranspiration';
+const HOURLY = 'freezing_level_height,wind_speed_800hPa,wind_speed_850hPa,wind_speed_700hPa';
+
+// ---- climbing criterion (tunable) ----
+// Wall model: a "water bucket" in mm. Rain fills it (up to CAP, the rock saturates),
+// and each day it dries DRY_K × reference evapotranspiration (ET0 combines sun, wind, heat and dry air).
+// A day is climbable when it rains < DRY_MM that day and the wall starts the day with ≤ WALL_OK mm.
+const PAST = 3;            // days of past rain used to start the wall state
+const DRY_MM = 1;          // daily rain below this counts as a dry day
+const WALL_CAP = 15, DRY_K = 2, WALL_OK = 3, WALL_WET = 8;
+const ET0_DEFAULT = 2.5;   // mm/day, when no model gives ET0 (e.g. after day 16)
+const CLIMB_GOOD = 60, CLIMB_MID = 30;   // % of ensemble scenarios that are climbable
+const WIND_MID = 45, WIND_BAD = 65;      // km/h at ~2,000 m (800 hPa), max between 8 and 19 h
 
 let current = PLACES[2];
 let charts = {};
@@ -445,18 +464,27 @@ async function getJSON(url){
 }
 
 // ---------- data ----------
-async function load(p){
-  const det = await Promise.allSettled(MODELS.map(m =>
-    getJSON(buildUrl('https://api.open-meteo.com/v1/forecast', p, {daily:DAILY, hourly:'freezing_level_height', models:m.id}))
-  ));
-  const ens = await Promise.allSettled(ENSEMBLES.map(e =>
-    getJSON(buildUrl('https://ensemble-api.open-meteo.com/v1/ensemble', p, {daily:'precipitation_sum', models:e.id}))
-  ));
+// Max of f(k) over the hours of day t between h0 and h1 (local time).
+function dayMax(hourly, t, h0, h1, f){
+  const vals = [];
+  hourly.time.forEach((ts,k) => { const hh = +ts.slice(11,13); if(ts.startsWith(t) && hh>=h0 && hh<=h1){ const v = f(k); if(v!=null) vals.push(v); } });
+  return vals.length ? Math.max(...vals) : null;
+}
 
-  // dates: the longest daily series among all answers
+async function load(p){
+  const FC = 'https://api.open-meteo.com/v1/forecast';
+  const [det, ens, past] = await Promise.all([
+    Promise.allSettled(MODELS.map(m => getJSON(buildUrl(FC, p, {daily:DAILY, hourly:HOURLY, models:m.id})))),
+    Promise.allSettled(ENSEMBLES.map(e => getJSON(buildUrl('https://ensemble-api.open-meteo.com/v1/ensemble', p, {daily:'precipitation_sum', past_days:PAST, models:e.id})))),
+    getJSON(buildUrl(FC, p, {daily:'precipitation_sum,et0_fao_evapotranspiration', past_days:PAST, forecast_days:1})).catch(() => null),
+  ]);
+
+  // dates: from today, the longest daily series among all answers (ensembles also bring past days)
+  const okDet = det.filter(r => r.status==='fulfilled');
+  if(!okDet.length) throw new Error('Ningún modelo respondió. Revisa la conexión.');
+  const today = okDet[0].value.daily.time[0];
   const all = [...det, ...ens].filter(r => r.status==='fulfilled');
-  if(!det.some(r => r.status==='fulfilled')) throw new Error('Ningún modelo respondió. Revisa la conexión.');
-  const dates = all.map(r => r.value.daily.time).sort((a,b)=>b.length-a.length)[0].slice(0, DAYS);
+  const dates = all.map(r => r.value.daily.time.filter(t => t >= today)).sort((a,b)=>b.length-a.length)[0].slice(0, DAYS);
 
   const models = MODELS.map((m,i) => {
     const r = det[i];
@@ -473,62 +501,103 @@ async function load(p){
         return vals.length ? Math.max(...vals) : null;
       });
     }
+    // wind near the summit (~1,900 m ≈ 800 hPa), max between 8 and 19 h.
+    // ECMWF and JMA have no 800 hPa level: interpolate in log-pressure between 850 and 700 hPa.
+    const w8 = pick(h,'wind_speed_800hPa'), w85 = pick(h,'wind_speed_850hPa'), w70 = pick(h,'wind_speed_700hPa');
+    const windAt = k => (w8 && w8[k]!=null) ? w8[k]
+      : (w85 && w70 && w85[k]!=null && w70[k]!=null) ? 0.69*w85[k] + 0.31*w70[k] : null;
+    const w800 = dates.map(t => h?.time ? dayMax(h, t, 8, 19, windAt) : null);
     return {...m, ok:true,
       tmax:get('temperature_2m_max'), tmin:get('temperature_2m_min'),
       precip:get('precipitation_sum'), phours:get('precipitation_hours'),
       wind:get('wind_speed_10m_max'), gust:get('wind_gusts_10m_max'),
-      sun:get('sunshine_duration').map(s => s==null?null:s/3600), fz};
+      sun:get('sunshine_duration').map(s => s==null?null:s/3600), et0:get('et0_fao_evapotranspiration'), fz, w800};
   });
+
+  // drying potential per date: past days from the best-match model, future days = median of the models
+  const okModels = models.filter(m => m.ok);
+  const et0 = {};
+  if(past?.daily) past.daily.time.forEach((t,j) => { if(past.daily.et0_fao_evapotranspiration[j]!=null) et0[t] = past.daily.et0_fao_evapotranspiration[j]; });
+  dates.forEach((t,i) => { const v = median(okModels.map(m => m.et0[i])); if(v!=null) et0[t] = v; });
+  const known = Object.values(et0);
+  const etDefault = known.length ? known.reduce((a,b)=>a+b,0)/known.length : ET0_DEFAULT;
+  const etFor = t => et0[t] ?? etDefault;
 
   const ensembles = ENSEMBLES.map((e,i) => {
     const r = ens[i];
     if(r.status!=='fulfilled') return {...e, ok:false};
     const d = r.value.daily;
     const keys = Object.keys(d).filter(k => /^precipitation_sum(_member\d+)?(_.+)?$/.test(k));
-    const idx = dates.map(t => d.time.indexOf(t));
-    const prob = idx.map(j => {
-      if(j<0) return null;
-      const vals = keys.map(k => d[k][j]).filter(x => x!=null);
-      if(vals.length < 5) return null;
-      return 100 * vals.filter(x => x>=1).length / vals.length;
+    // run the wall model for every scenario, starting PAST days ago with a dry wall
+    const sims = keys.map(k => {
+      let W = 0, alive = true;
+      return d.time.map((t,j) => {
+        const rain = d[k][j];
+        if(rain==null || !alive){ alive = false; return null; }
+        const out = {wall:W, climb: rain < DRY_MM && W <= WALL_OK};
+        W = Math.max(0, Math.min(WALL_CAP, W + rain) - DRY_K*etFor(t));
+        return out;
+      });
     });
-    return {...e, ok:true, n:keys.length, prob};
+    const idx = dates.map(t => d.time.indexOf(t));
+    const prob = [], climb = [], wall = [];
+    idx.forEach(j => {
+      const vals = j<0 ? [] : keys.map(k => d[k][j]).filter(x => x!=null);
+      const st = j<0 ? [] : sims.map(s => s[j]).filter(Boolean);
+      prob.push(vals.length >= 5 ? 100 * vals.filter(x => x>=DRY_MM).length / vals.length : null);
+      climb.push(st.length >= 5 ? 100 * st.filter(x => x.climb).length / st.length : null);
+      wall.push(st.length >= 5 ? median(st.map(x => x.wall)) : null);
+    });
+    return {...e, ok:true, n:keys.length, prob, climb, wall};
   });
 
-  return {place:p, dates, models, ensembles, at:new Date().toISOString()};
+  return {place:p, dates, models, ensembles, at:new Date().toISOString(), v:2};
 }
 
 // ---------- analysis ----------
 function analyse(data){
   const {dates, models, ensembles} = data;
   const ok = models.filter(m=>m.ok);
+  const okE = ensembles.filter(e=>e.ok);
+  const mean = a => { const v = a.filter(x=>x!=null); return v.length ? v.reduce((x,y)=>x+y,0)/v.length : null; };
   return dates.map((t,i) => {
     const pr = ok.map(m=>m.precip[i]).filter(x=>x!=null);
-    const probs = ensembles.filter(e=>e.ok).map(e=>e.prob[i]).filter(x=>x!=null);
-    const prob = probs.length ? probs.reduce((a,b)=>a+b,0)/probs.length : null;
     return {
       date:t,
-      prob,
+      prob: mean(okE.map(e=>e.prob[i])),
+      climb: mean(okE.map(e=>e.climb?.[i])),     // % of scenarios: dry day AND dry wall
+      wall: median(okE.map(e=>e.wall?.[i])),      // estimated water on the wall at dawn (mm)
       pMed: median(pr), pMin: pr.length?Math.min(...pr):null, pMax: pr.length?Math.max(...pr):null,
       nModels: pr.length,
       tmax: median(ok.map(m=>m.tmax[i])), tmin: median(ok.map(m=>m.tmin[i])),
       gust: median(ok.map(m=>m.gust[i])),
+      w800: median(ok.map(m=>m.w800?.[i])),
       sun: median(ok.map(m=>m.sun[i])),
       fz: median(ok.map(m=>m.fz[i])),
     };
   }).map((d,i,arr) => {
-    const prev = arr[i-1];
+    const why = [];
     let s = 'n';
-    if(d.prob!=null || d.pMed!=null){
+    if(d.climb!=null){
+      s = d.climb >= CLIMB_GOOD ? 'g' : d.climb >= CLIMB_MID ? 'm' : 'b';
+      why.push(`${Math.round(d.climb)} % de los escenarios con día y pared secos`);
+    } else if(d.prob!=null || d.pMed!=null){
+      // fallback (no scenarios): previous rule based on rain probability
+      const prev = arr[i-1];
       const p = d.prob ?? (d.pMed>=1 ? 70 : 10);
       const prevWet = prev ? ((prev.prob ?? 0) >= 30 || (prev.pMed ?? 0) >= 1) : false;
-      if(p > 60 || (d.pMed ?? 0) >= 5) s='b';
-      else if(p >= 30 || prevWet) s='m';
-      else s='g';
+      s = (p > 60 || (d.pMed ?? 0) >= 5) ? 'b' : (p >= 30 || prevWet) ? 'm' : 'g';
+      why.push(`prob. de lluvia ${Math.round(p)} %`);
     }
-    return {...d, status:s};
+    if(s!=='n' && s!=='b' && (d.pMed ?? 0) >= 5){ s = 'b'; why.push(`los modelos dan ${fmt(d.pMed,1)} mm (mediana)`); }
+    if(s!=='n' && d.w800!=null){
+      if(d.w800 >= WIND_BAD){ s = 'b'; why.push(`viento ${fmt(d.w800)} km/h a ~2.000 m`); }
+      else if(d.w800 >= WIND_MID){ if(s==='g') s = 'm'; why.push(`viento ${fmt(d.w800)} km/h a ~2.000 m`); }
+    }
+    return {...d, status:s, why};
   });
 }
+const wallLabel = w => w==null ? '—' : w <= WALL_OK ? 'Seca' : w <= WALL_WET ? 'Húmeda' : 'Mojada';
 
 
 // ---------- icons ----------
@@ -564,32 +633,36 @@ function render(data){
   for(let i=0;i<rows.length;i++){ if(rows[i].status==='g'){ if(s<0) s=i; e=i; } else if(s>=0) break; }
   if(s>=0){
     $('winV').textContent = s===e ? dayLong(rows[s].date) : `${dayLong(rows[s].date)} → ${dayLong(rows[e].date)}`;
-    const probs = rows.slice(s,e+1).map(r=>r.prob).filter(x=>x!=null);
-    $('winS').textContent = `${e-s+1} día${e>s?'s':''} · prob. de lluvia máx. ${probs.length?Math.round(Math.max(...probs)):'—'} %`;
+    const cl = rows.slice(s,e+1).map(r=>r.climb).filter(x=>x!=null);
+    $('winS').textContent = `${e-s+1} día${e>s?'s':''}` + (cl.length ? ` · escalable en ${Math.round(Math.min(...cl))}–${Math.round(Math.max(...cl))} % de los escenarios` : '');
   } else {
     $('winV').textContent = `Ninguna en ${rows.length} días`;
-    $('winS').textContent = 'Ningún día cumple el criterio de dos días secos seguidos.';
+    $('winS').textContent = 'Ningún día con buena probabilidad de día seco, pared seca y viento moderado.';
   }
   const t0 = rows[0];
   $('todayV').innerHTML = `${fmt(t0.tmax)}° / ${fmt(t0.tmin)}° · <span style="color:${COLOR[t0.status]}">${LABEL[t0.status]}</span>`;
-  $('todayS').textContent = `Lluvia ${fmt(t0.pMed,1)} mm · prob. ${t0.prob==null?'—':Math.round(t0.prob)+' %'} · ráfagas ${fmt(t0.gust)} km/h`;
+  $('todayS').textContent = `Escalable ${t0.climb==null?'—':Math.round(t0.climb)+' %'} · pared ${wallLabel(t0.wall).toLowerCase()} · lluvia ${fmt(t0.pMed,1)} mm · viento 2.000 m ${fmt(t0.w800)} km/h`;
 
   // day cards
   $('days').innerHTML = rows.map((r,i) => `
-    <div class="day${i>=10?' far':''}" style="--c:${COLOR[r.status]}" ${i>=10?'title="Pronóstico lejano: solo tendencia"':''}>
+    <div class="day${i>=10?' far':''}" style="--c:${COLOR[r.status]}" title="${i>=10?'Pronóstico lejano: solo tendencia. ':''}${r.why.join(' · ')}">
       <div class="d">${dayLabel(r.date)}</div>
       <span class="badge">${LABEL[r.status]}</span>
       ${iconFor(r)}
       ${r.nModels===0 ? `<div class="t" style="font-size:14px;color:var(--muted)">Solo probabilidad</div>` : `<div class="t">${fmt(r.tmax)}° <span>/ ${fmt(r.tmin)}°</span></div>`}
-      <div class="bar" title="Probabilidad de lluvia"><i style="width:${r.prob??0}%"></i></div>
+      <div class="bar climb" title="Probabilidad de que el día sea escalable"><i style="width:${r.climb??0}%"></i></div>
       <div class="meta">
+        <span>Escalable</span><b>${r.climb==null?'—':Math.round(r.climb)+' %'}</b>
+        <span>Pared al alba</span><b class="${r.wall!=null && r.wall>WALL_OK?'wet':''}">${wallLabel(r.wall)}</b>
         <span>Prob. lluvia</span><b>${r.prob==null?'—':Math.round(r.prob)+' %'}</b>
         ${r.nModels===0 ? `<span>Fuente</span><b>GEFS</b>` : `<span>Lluvia</span><b>${fmt(r.pMed,1)} mm</b>
         <span>Rango</span><b>${fmt(r.pMin,1)}–${fmt(r.pMax,1)}</b>
-        <span>Ráfagas</span><b class="${(r.gust??0)>=60?'warn':''}">${fmt(r.gust)} km/h</b>
+        <span>Viento 2.000 m</span><b class="${(r.w800??0)>=WIND_BAD?'warn':(r.w800??0)>=WIND_MID?'wet':''}">${fmt(r.w800)} km/h</b>
+        <span>Ráfagas 10 m</span><b class="${(r.gust??0)>=60?'warn':''}">${fmt(r.gust)} km/h</b>
         <span>Isoterma 0°</span><b>${r.fz==null?'—':fmt(r.fz)+' m'}</b>
         <span>Sol</span><b>${fmt(r.sun,1)} h</b>`}
       </div>
+      ${r.why.length > 1 ? `<div class="why">⚠ ${r.why.slice(1).join(' · ')}</div>` : ''}
     </div>`).join('');
 
   // per-model table
@@ -611,13 +684,14 @@ function render(data){
 
   // print-only table: one row per day, one column per model (fits an A4 page)
   const okM = data.models.filter(m=>m.ok), okE = data.ensembles.filter(e=>e.ok);
-  let pt = `<thead><tr><th rowspan="2">Día</th><th rowspan="2">Escalada</th>`
+  let pt = `<thead><tr><th rowspan="2">Día</th><th rowspan="2">Escalada</th><th rowspan="2">Escala­ble</th><th rowspan="2">Pared</th><th rowspan="2">Viento 2.000 m</th>`
     + (okM.length ? `<th class="grp" colspan="${okM.length}">Lluvia por modelo (mm/día)</th>` : '')
     + (okE.length ? `<th class="grp" colspan="${okE.length}">Prob. de lluvia ≥1 mm</th>` : '') + '</tr><tr>'
     + okM.map(m=>`<th><i class="dot" style="background:${m.color};margin-right:3px"></i>${m.name.replace('ECMWF ','')}</th>`).join('')
     + okE.map(e=>`<th>${e.name}</th>`).join('') + '</tr></thead><tbody>';
   rows.forEach((r,i) => {
-    pt += `<tr class="${i>=10?'far':''}"><td>${dayLabel(r.date)}</td><td class="st" style="background:${COLOR_PRINT[r.status]}">${LABEL[r.status]}</td>`;
+    pt += `<tr class="${i>=10?'far':''}"><td>${dayLabel(r.date)}</td><td class="st" style="background:${COLOR_PRINT[r.status]}">${LABEL[r.status]}</td>`
+      + `<td>${r.climb==null?'—':Math.round(r.climb)+' %'}</td><td>${wallLabel(r.wall)}</td><td style="${(r.w800??0)>=WIND_BAD?'color:#c62828;font-weight:700':''}">${fmt(r.w800)}</td>`;
     pt += okM.map(m => { const v = m.precip[i]; return `<td style="${v==null?'':`background:rgba(79,140,255,${Math.min(v/20,1)*0.7})`}">${fmt(v,1)}</td>`; }).join('');
     pt += okE.map(e => { const v = e.prob[i]; return `<td class="ens">${v==null?'—':Math.round(v)+' %'}</td>`; }).join('');
     pt += '</tr>';
@@ -636,7 +710,8 @@ function render(data){
   const precipCfg = print => ({
     data:{labels, datasets:[
       ...data.models.filter(m=>m.ok).map(m=>({type:'bar', label:m.name, data:m.precip, backgroundColor:m.color+'cc', borderRadius:3, yAxisID:'y'})),
-      {type:'line', label:'Prob. escenarios', data:rows.map(r=>r.prob), borderColor:print?'#111':'#ffffff', backgroundColor:print?'#111':'#ffffff', borderDash:[5,4], yAxisID:'y2', tension:.3, pointRadius:3}
+      {type:'line', label:'Prob. lluvia', data:rows.map(r=>r.prob), borderColor:print?'#111':'#ffffff', backgroundColor:print?'#111':'#ffffff', borderDash:[5,4], yAxisID:'y2', tension:.3, pointRadius:3},
+      {type:'line', label:'Escalable', data:rows.map(r=>r.climb), borderColor:print?'#159a63':'#3ccf8e', backgroundColor:print?'#159a63':'#3ccf8e', yAxisID:'y2', tension:.3, pointRadius:3}
     ]},
     options:chartOptions(print, small, {y:{title:{display:true,text:'mm/día'}, beginAtZero:true},
       y2:{position:'right', min:0, max:100, grid:{drawOnChartArea:false}, title:{display:true,text:'Prob. %'}}})
@@ -734,8 +809,8 @@ function summaryText(){
   ];
   rows.forEach((r,i) => {
     const far = i>=10 ? ' ⚠' : '';
-    const parts = [`${dayLabel(r.date)}${far}: ${statusTxt[r.status]}`, `prob. lluvia ${r.prob==null?'—':Math.round(r.prob)+'%'}`];
-    if(r.nModels) parts.push(`${fmt(r.pMed,1)} mm`, `${fmt(r.tmax)}°/${fmt(r.tmin)}°`, `ráfagas ${fmt(r.gust)} km/h`);
+    const parts = [`${dayLabel(r.date)}${far}: ${statusTxt[r.status]}`, `escalable ${r.climb==null?'—':Math.round(r.climb)+'%'}`, `pared ${wallLabel(r.wall).toLowerCase()}`, `prob. lluvia ${r.prob==null?'—':Math.round(r.prob)+'%'}`];
+    if(r.nModels) parts.push(`${fmt(r.pMed,1)} mm`, `${fmt(r.tmax)}°/${fmt(r.tmin)}°`, `viento 2.000 m ${fmt(r.w800)} km/h`);
     lines.push(parts.join(' · '));
   });
   if(rows.length > 10) lines.push('', '⚠ Desde el día 11 el pronóstico es solo una tendencia, poco preciso.');
@@ -744,10 +819,10 @@ function summaryText(){
 }
 function exportCsv(){
   const rows = lastRows, data = lastData, okModels = data.models.filter(m=>m.ok);
-  const head = ['Fecha','Escalada','Prob. lluvia %','Lluvia mediana mm','Lluvia mín mm','Lluvia máx mm','Máx °C','Mín °C','Ráfagas km/h','Isoterma 0 °C m','Sol h',
+  const head = ['Fecha','Escalada','Escalable %','Pared al alba mm (est.)','Viento 2000 m km/h','Prob. lluvia %','Lluvia mediana mm','Lluvia mín mm','Lluvia máx mm','Máx °C','Mín °C','Ráfagas km/h','Isoterma 0 °C m','Sol h',
     ...okModels.map(m => `${m.name} mm`), ...data.ensembles.filter(e=>e.ok).map(e => `${e.name} prob. %`)];
   const body = rows.map((r,i) => [
-    r.date, statusTxt[r.status], num(r.prob,0), num(r.pMed), num(r.pMin), num(r.pMax), num(r.tmax), num(r.tmin), num(r.gust,0), num(r.fz,0), num(r.sun),
+    r.date, statusTxt[r.status], num(r.climb,0), num(r.wall), num(r.w800,0), num(r.prob,0), num(r.pMed), num(r.pMin), num(r.pMax), num(r.tmax), num(r.tmin), num(r.gust,0), num(r.fz,0), num(r.sun),
     ...okModels.map(m => num(m.precip[i])), ...data.ensembles.filter(e=>e.ok).map(e => num(e.prob[i],0))
   ]);
   const p = data.place;
@@ -914,7 +989,7 @@ function setPlace(p){
 
 async function run(){
   if(view==='history') runHistory();
-  const key = 'pronostico_'+current.key+'_'+DAYS;
+  const key = 'pronostico2_'+current.key+'_'+DAYS;
   updateRangeUI();
   $('days').innerHTML = '<div class="loading">Cargando modelos…</div>';
   try{
