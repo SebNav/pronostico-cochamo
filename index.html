@@ -80,13 +80,17 @@
   .legend{display:flex;flex-wrap:wrap;gap:16px;font-size:12.5px;color:var(--muted);margin-top:14px}
   .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
 
-  @media (max-width:560px){.chart{height:250px}iframe{height:360px}h2{font-size:19px}.wrap{padding:0 12px}input,select{font-size:16px}#coords{width:100%!important}.window .v{font-size:22px}.seg{border-radius:16px}.seg button{border-radius:12px}.days{grid-template-columns:1fr 1fr;gap:8px}.day{padding:11px 10px 10px}.day .t{font-size:17px}.meta{font-size:11.5px}.card{padding:14px}header{padding-top:26px}}
+  @media (max-width:560px){#range{display:grid;grid-template-columns:repeat(4,auto);width:100%}#byModel td:first-child,#byModel th:first-child{min-width:0;max-width:86px;width:86px}#byModel td.ens{font-size:10.5px}#range button{padding:7px 6px;font-size:13px}.scroll td:first-child,.scroll th:first-child{white-space:normal;min-width:96px;max-width:120px;font-size:12.5px;padding-left:8px;padding-right:8px}.chart{height:250px}iframe{height:360px}h2{font-size:19px}.wrap{padding:0 12px}input,select{font-size:16px}#coords{width:100%!important}.window .v{font-size:22px}.seg{border-radius:16px}.seg button{border-radius:12px}.days{grid-template-columns:1fr 1fr;gap:8px}.day{padding:11px 10px 10px}.day .t{font-size:17px}.meta{font-size:11.5px}.card{padding:14px}header{padding-top:26px}}
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
   @media (max-width:860px){.grid2{grid-template-columns:1fr}}
   .chart{position:relative;height:300px}
 
   .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
-  #byModel td:first-child,#byModel th:first-child{position:sticky;left:0;z-index:1;background:#18202a}
+  .scroll table{border-collapse:separate;border-spacing:0}
+  .scroll th:first-child,.scroll td:first-child{position:sticky;left:0;z-index:2;background:#18202a;box-shadow:6px 0 8px -6px rgba(0,0,0,.6)}
+  .scroll tbody tr:hover td:first-child{background:#1f2833}
+  #byModel td.ens{font-size:11px;line-height:1.25;white-space:normal;max-width:84px;padding-top:6px;padding-bottom:6px}
+  #byModel td.ens small{display:block;font-size:10px;color:var(--faint)}
   html,body{overflow-x:hidden}
   body{-webkit-text-size-adjust:100%}
   table{border-collapse:collapse;width:100%;font-size:13.5px;font-variant-numeric:tabular-nums}
@@ -107,6 +111,46 @@
   .links a:hover{border-color:var(--accent);transform:translateY(-1px)}
   iframe{width:100%;height:480px;border:0;border-radius:12px}
   [hidden]{display:none!important}
+  .caution{margin:10px 0 14px;padding:12px 14px;border-radius:12px;background:rgba(242,184,75,.14);border:1px solid rgba(242,184,75,.55);color:#ffe2a8;font-size:13.5px}
+  .caution b{color:#ffd27a}
+  .wsign{color:var(--mid)}
+  .seg button.on .wsign{color:#b7791f}
+  .day.far{opacity:.8}
+  .day.far .d::after{content:" ⚠";color:var(--mid)}
+  .export{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px;font-size:13.5px}
+  .xbtn{border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:var(--ink);padding:7px 13px;border-radius:999px;cursor:pointer;font:inherit;font-weight:500}
+  .xbtn:hover{border-color:#fff}
+  .printonly{display:none}
+  @media print{
+    @page{size:A4;margin:12mm}
+    html,body{background:#fff!important;color:#111!important}
+    body::before{display:none!important}
+    :root{--ink:#111;--muted:#555;--faint:#777;--line:#ddd;--glass:#fff;--glass-2:#fff}
+    .wrap{max-width:none;padding:0}
+    header{padding:0 0 6px}
+    h1{font-size:24px;text-shadow:none;margin:2px 0}
+    .lede,#views,.controls,.export,#range,.bgpick,#bgcredit,.links,iframe,#view-models,.window .s{display:none!important}
+    .card:has(#windy),.card:has(#links),.card:has(#bgpick){display:none!important}
+    .printonly{display:block;font-size:12px;color:#333;margin:0 0 6px}
+    .card,.window,.day{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:#fff!important;border-color:#ccc!important;box-shadow:none}
+    .card{padding:10px;margin:8px 0;break-inside:avoid}
+    .hero-row{margin-top:6px}
+    .days{grid-template-columns:repeat(5,1fr)!important;gap:6px}
+    .day{break-inside:avoid;padding:8px}
+    .day .ico{width:30px;height:30px}
+    .meta{font-size:10px}
+    .caution{color:#7a4b00;background:#fff6e0}
+    .grid2{grid-template-columns:1fr!important}
+    .chart{height:230px}
+    .chart canvas{width:100%!important;max-width:100%!important;height:230px!important}
+    #byModel{table-layout:fixed;width:100%}
+    #byModel th,#byModel td{white-space:normal;word-break:break-word}
+    .scroll{overflow:visible}
+    .scroll th:first-child,.scroll td:first-child{position:static;background:#fff!important;box-shadow:none}
+    table{font-size:10px} th,td{padding:4px}
+    footer{color:#555}
+    a{color:#111}
+  }
   .bgpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px}
   .bgpick button{position:relative;border:2px solid transparent;border-radius:12px;padding:0;overflow:hidden;cursor:pointer;background:#1d2630;aspect-ratio:16/10;color:var(--ink);font:inherit}
   .bgpick button img{width:100%;height:100%;object-fit:cover;display:block;color:transparent;font-size:0}
@@ -122,7 +166,7 @@
 <header>
   <div class="eyebrow">Valle Cochamó · Los Lagos, Chile</div>
   <h1>Pronóstico para El Monstruo</h1>
-  <p class="lede">Diez días comparando seis modelos globales y cuatro sistemas de escenarios, pensado para decidir cuándo la pared está seca.</p>
+  <p class="lede">Hasta 20 días comparando seis modelos globales y cuatro sistemas de escenarios, pensado para decidir cuándo la pared está seca.</p>
 
   <div class="controls">
     <div class="seg" id="views">
@@ -149,6 +193,13 @@
       <div class="window"><div class="k">Hoy en <span id="placeName"></span></div><div class="v" id="todayV">—</div><div class="s" id="todayS"></div></div>
     </div>
     <div class="stamp" id="stamp"></div>
+    <div class="export">
+      <span class="muted">Exportar informe:</span>
+      <button class="xbtn" id="xPdf">PDF / imprimir</button>
+      <button class="xbtn" id="xCsv">Excel (CSV)</button>
+      <button class="xbtn" id="xTxt">Compartir texto</button>
+      <span class="sub" id="xMsg"></span>
+    </div>
   </div>
 </header>
 
@@ -160,7 +211,9 @@
     <ul>
       <li><b>Días 1–3:</b> casi todos los modelos son buenos; fíjate en el detalle (hora de entrada del frente, ráfagas).</li>
       <li><b>Días 4–7:</b> confía más en ECMWF y en el consenso; si los modelos discrepan mucho, la incertidumbre es alta.</li>
-      <li><b>Días 8–10:</b> solo sirve la tendencia (¿viene un frente o una alta presión?). Usa la probabilidad de los escenarios, no los milímetros.</li>
+      <li><b>Días 8–10:</b> solo sirve la tendencia (¿viene un frente o una alta presión?).</li>
+      <li><b>Días 11–20:</b> la precisión cae mucho; tómalo como una señal de tendencia y no planifiques en base a un día concreto. Después del día 16 solo queda GEFS.</li>
+      <li><b>En general:</b> usa la probabilidad de los escenarios, no los milímetros.</li>
       <li><b>Cordillera:</b> los modelos globales suavizan el relieve de los Andes. En la ladera expuesta al viento del oeste suelen subestimar la lluvia, y la cumbre es más fría y ventosa que la celda del modelo. Por eso la pestaña de cumbre corrige la temperatura según la altura.</li>
     </ul>
   </section>
@@ -185,9 +238,9 @@
     <div class="scroll"><table class="info">
       <thead><tr><th>Sistema</th><th>Escenarios</th><th>Alcance aquí</th><th>Comentario</th></tr></thead>
       <tbody>
-        <tr><td>ECMWF ENS</td><td>51</td><td>10 días (llega a 15)</td><td>El sistema de escenarios más confiable para plazo medio.</td></tr>
-        <tr><td>GEFS</td><td>31</td><td>10 días (llega a 35)</td><td>Escenarios del GFS; suele tener menos dispersión de la real.</td></tr>
-        <tr><td>GEM ENS</td><td>21</td><td>10 días (llega a 16)</td><td>Escenarios del modelo canadiense; aporta diversidad.</td></tr>
+        <tr><td>ECMWF ENS</td><td>51</td><td>15 días</td><td>El sistema de escenarios más confiable para plazo medio.</td></tr>
+        <tr><td>GEFS</td><td>31</td><td>35 días (aquí hasta 20)</td><td>Escenarios del GFS; suele tener menos dispersión de la real.</td></tr>
+        <tr><td>GEM ENS</td><td>21</td><td>16 días</td><td>Escenarios del modelo canadiense; aporta diversidad.</td></tr>
         <tr><td>ICON EPS</td><td>40</td><td>~7 días</td><td>Buena resolución; después del día 7 no aporta datos.</td></tr>
       </tbody>
     </table></div>
@@ -208,8 +261,17 @@
 </main>
 
 <main id="view-forecast">
+  <div id="printHead" class="printonly"></div>
   <section class="card">
-    <h2>Los próximos 10 días</h2>
+    <div class="row" style="justify-content:space-between;align-items:flex-start;gap:10px">
+      <h2 id="daysTitle">Los próximos 10 días</h2>
+      <div class="seg" id="range">
+        <button data-d="5">5 días</button><button data-d="10">10 días</button><button data-d="15">15 días <span class="wsign">⚠</span></button><button data-d="20">20 días <span class="wsign">⚠</span></button>
+      </div>
+    </div>
+    <div class="caution" id="caution" hidden>
+      <b>⚠ Pronóstico de largo plazo, poco preciso.</b> Más allá de unos 10 días los modelos no pueden estimar con precisión la lluvia ni el viento de un día concreto: úsalo solo como tendencia (¿se viene un período lluvioso o seco?). <span id="cautionExtra"></span>
+    </div>
     <p class="hint">La franja de color resume las condiciones para escalar. La barra muestra la probabilidad de lluvia según los escenarios.</p>
     <div class="days" id="days"><div class="loading">Cargando modelos…</div></div>
     <div class="legend">
@@ -288,7 +350,8 @@ const ENSEMBLES = [
   {id:'gem_global_ensemble',   name:'GEM ENS'},
   {id:'icon_seamless_eps',     name:'ICON EPS'},
 ];
-const DAYS = 10, TZ = 'America/Santiago';
+let DAYS = 10; const TZ = 'America/Santiago';
+try{ const v = +localStorage.getItem('dias'); if([5,10,15,20].includes(v)) DAYS = v; }catch(e){}
 const DAILY = 'temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_hours,wind_speed_10m_max,wind_gusts_10m_max,sunshine_duration';
 
 let current = PLACES[2];
@@ -314,7 +377,7 @@ function buildUrl(base, p, params){
   u.searchParams.set('longitude', p.lon);
   if(p.elev!=null && p.elev!=='') u.searchParams.set('elevation', p.elev);
   u.searchParams.set('timezone', TZ);
-  u.searchParams.set('forecast_days', DAYS);
+  u.searchParams.set('forecast_days', base.includes('ensemble') ? DAYS : Math.min(DAYS, 16));
   u.searchParams.set('wind_speed_unit','kmh');
   for(const [k,v] of Object.entries(params)) u.searchParams.set(k,v);
   return u.toString();
@@ -335,10 +398,10 @@ async function load(p){
     getJSON(buildUrl('https://ensemble-api.open-meteo.com/v1/ensemble', p, {daily:'precipitation_sum', models:e.id}))
   ));
 
-  // dates come from the first model that answered
-  const firstOk = det.find(r => r.status==='fulfilled');
-  if(!firstOk) throw new Error('Ningún modelo respondió. Revisa la conexión.');
-  const dates = firstOk.value.daily.time.slice(0, DAYS);
+  // dates: the longest daily series among all answers
+  const all = [...det, ...ens].filter(r => r.status==='fulfilled');
+  if(!det.some(r => r.status==='fulfilled')) throw new Error('Ningún modelo respondió. Revisa la conexión.');
+  const dates = all.map(r => r.value.daily.time).sort((a,b)=>b.length-a.length)[0].slice(0, DAYS);
 
   const models = MODELS.map((m,i) => {
     const r = det[i];
@@ -432,8 +495,10 @@ const LABEL = {g:'Buena', m:'Dudosa', b:'Mala', n:'Sin datos'};
 const dayLong = iso => new Date(iso+'T12:00:00').toLocaleDateString('es-CL',{weekday:'short', day:'numeric', month:'short'});
 
 // ---------- render ----------
+let lastData = null, lastRows = null;
 function render(data){
   const rows = analyse(data);
+  lastData = data; lastRows = rows;
   const p = data.place;
   $('placeName').textContent = p.name;
   $('stamp').textContent = `${p.lat}, ${p.lon}${p.elev?` · ${p.elev} m`:''} · actualizado ${new Date(data.at).toLocaleString('es-CL')}`;
@@ -446,7 +511,7 @@ function render(data){
     const probs = rows.slice(s,e+1).map(r=>r.prob).filter(x=>x!=null);
     $('winS').textContent = `${e-s+1} día${e>s?'s':''} · prob. de lluvia máx. ${probs.length?Math.round(Math.max(...probs)):'—'} %`;
   } else {
-    $('winV').textContent = 'Ninguna en 10 días';
+    $('winV').textContent = `Ninguna en ${rows.length} días`;
     $('winS').textContent = 'Ningún día cumple el criterio de dos días secos seguidos.';
   }
   const t0 = rows[0];
@@ -454,27 +519,28 @@ function render(data){
   $('todayS').textContent = `Lluvia ${fmt(t0.pMed,1)} mm · prob. ${t0.prob==null?'—':Math.round(t0.prob)+' %'} · ráfagas ${fmt(t0.gust)} km/h`;
 
   // day cards
-  $('days').innerHTML = rows.map(r => `
-    <div class="day" style="--c:${COLOR[r.status]}">
+  $('days').innerHTML = rows.map((r,i) => `
+    <div class="day${i>=10?' far':''}" style="--c:${COLOR[r.status]}" ${i>=10?'title="Pronóstico lejano: solo tendencia"':''}>
       <div class="d">${dayLabel(r.date)}</div>
       <span class="badge">${LABEL[r.status]}</span>
       ${iconFor(r)}
-      <div class="t">${fmt(r.tmax)}° <span>/ ${fmt(r.tmin)}°</span></div>
+      ${r.nModels===0 ? `<div class="t" style="font-size:14px;color:var(--muted)">Solo probabilidad</div>` : `<div class="t">${fmt(r.tmax)}° <span>/ ${fmt(r.tmin)}°</span></div>`}
       <div class="bar" title="Probabilidad de lluvia"><i style="width:${r.prob??0}%"></i></div>
       <div class="meta">
         <span>Prob. lluvia</span><b>${r.prob==null?'—':Math.round(r.prob)+' %'}</b>
-        <span>Lluvia</span><b>${fmt(r.pMed,1)} mm</b>
+        ${r.nModels===0 ? `<span>Fuente</span><b>GEFS</b>` : `<span>Lluvia</span><b>${fmt(r.pMed,1)} mm</b>
         <span>Rango</span><b>${fmt(r.pMin,1)}–${fmt(r.pMax,1)}</b>
         <span>Ráfagas</span><b class="${(r.gust??0)>=60?'warn':''}">${fmt(r.gust)} km/h</b>
         <span>Isoterma 0°</span><b>${r.fz==null?'—':fmt(r.fz)+' m'}</b>
-        <span>Sol</span><b>${fmt(r.sun,1)} h</b>
+        <span>Sol</span><b>${fmt(r.sun,1)} h</b>`}
       </div>
     </div>`).join('');
 
   // per-model table
   let t = '<thead><tr><th>Modelo</th>' + data.dates.map(d=>`<th>${dayLabel(d)}</th>`).join('') + '</tr></thead><tbody>';
   for(const m of data.models){
-    t += `<tr><td><i class="dot" style="background:${m.color}"></i>${m.name}${m.ok?'':' <span class="warn">(sin datos)</span>'}</td>`;
+    const [w1, ...wr] = m.name.split(' ');
+    t += `<tr><td><span style="white-space:nowrap"><i class="dot" style="background:${m.color}"></i>${w1}</span> ${wr.join(' ')}${m.ok?'':' <span class="warn">(sin datos)</span>'}</td>`;
     t += data.dates.map((_,i) => {
       const v = m.ok ? m.precip[i] : null;
       const bg = v==null ? '' : `background:rgba(79,140,255,${Math.min(v/20,1)*0.65})`;
@@ -482,7 +548,7 @@ function render(data){
     }).join('') + '</tr>';
   }
   for(const e of data.ensembles){
-    t += `<tr><td class="muted">${e.name} · prob. ≥1 mm${e.ok?` <small>(${e.n} escenarios)</small>`:' <span class="warn">(sin datos)</span>'}</td>`;
+    t += `<tr><td class="muted ens" title="${e.ok?`Probabilidad de ≥1 mm · ${e.n} escenarios`:'sin datos'}">${e.name}<small>${e.ok?'% ≥1 mm':'<span class="warn">sin datos</span>'}</small></td>`;
     t += data.dates.map((_,i)=> `<td class="muted">${e.ok && e.prob[i]!=null ? Math.round(e.prob[i])+' %' : '—'}</td>`).join('') + '</tr>';
   }
   $('byModel').innerHTML = t + '</tbody>';
@@ -570,6 +636,94 @@ function parseCoords(text){
   function valid(lat,lon){ return (Math.abs(lat)<=90 && Math.abs(lon)<=180) ? {lat,lon} : null; }
 }
 
+// ---------- export ----------
+const statusTxt = {g:'Buena', m:'Dudosa', b:'Mala', n:'Sin datos'};
+const num = (x,d=1) => x==null ? '' : x.toFixed(d).replace('.', ',');
+function fileBase(){
+  const p = lastData.place, d = new Date(lastData.at);
+  const slug = (p.short || p.name).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'');
+  return `pronostico-cochamo-${slug}-${d.toISOString().slice(0,10)}`;
+}
+function download(name, text, type){
+  const blob = new Blob(['﻿'+text], {type});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+function summaryText(){
+  const p = lastData.place, rows = lastRows;
+  const lines = [
+    `Pronóstico para ${p.name} (${p.lat}, ${p.lon}${p.elev?`, ${p.elev} m`:''})`,
+    `Actualizado: ${new Date(lastData.at).toLocaleString('es-CL')} · ${rows.length} días`,
+    `Próxima ventana buena: ${$('winV').textContent}`,
+    '',
+  ];
+  rows.forEach((r,i) => {
+    const far = i>=10 ? ' ⚠' : '';
+    const parts = [`${dayLabel(r.date)}${far}: ${statusTxt[r.status]}`, `prob. lluvia ${r.prob==null?'—':Math.round(r.prob)+'%'}`];
+    if(r.nModels) parts.push(`${fmt(r.pMed,1)} mm`, `${fmt(r.tmax)}°/${fmt(r.tmin)}°`, `ráfagas ${fmt(r.gust)} km/h`);
+    lines.push(parts.join(' · '));
+  });
+  if(rows.length > 10) lines.push('', '⚠ Desde el día 11 el pronóstico es solo una tendencia, poco preciso.');
+  lines.push('', 'Fuente: Open-Meteo (ECMWF, GFS, ICON, GEM, JMA)' + (location.protocol.startsWith('http') ? ` · ${location.href.split('?')[0]}` : ''));
+  return lines.join('\n');
+}
+function exportCsv(){
+  const rows = lastRows, data = lastData, okModels = data.models.filter(m=>m.ok);
+  const head = ['Fecha','Escalada','Prob. lluvia %','Lluvia mediana mm','Lluvia mín mm','Lluvia máx mm','Máx °C','Mín °C','Ráfagas km/h','Isoterma 0 °C m','Sol h',
+    ...okModels.map(m => `${m.name} mm`), ...data.ensembles.filter(e=>e.ok).map(e => `${e.name} prob. %`)];
+  const body = rows.map((r,i) => [
+    r.date, statusTxt[r.status], num(r.prob,0), num(r.pMed), num(r.pMin), num(r.pMax), num(r.tmax), num(r.tmin), num(r.gust,0), num(r.fz,0), num(r.sun),
+    ...okModels.map(m => num(m.precip[i])), ...data.ensembles.filter(e=>e.ok).map(e => num(e.prob[i],0))
+  ]);
+  const p = data.place;
+  const meta = [`# ${p.name} (${p.lat}, ${p.lon}${p.elev?`, ${p.elev} m`:''}) · actualizado ${new Date(data.at).toLocaleString('es-CL')} · Open-Meteo`];
+  const csv = [...meta, head.join(';'), ...body.map(r => r.join(';'))].join('\r\n');
+  download(fileBase()+'.csv', csv, 'text/csv;charset=utf-8');
+  $('xMsg').textContent = 'CSV descargado.';
+}
+async function exportText(){
+  const text = summaryText();
+  try{
+    if(navigator.share){ await navigator.share({title:'Pronóstico Cochamó', text}); $('xMsg').textContent=''; return; }
+  }catch(e){ if(e.name==='AbortError') return; }
+  try{ await navigator.clipboard.writeText(text); $('xMsg').textContent = 'Texto copiado: pégalo en WhatsApp o donde quieras.'; }
+  catch(e){ download(fileBase()+'.txt', text, 'text/plain;charset=utf-8'); $('xMsg').textContent = 'Texto descargado.'; }
+}
+function exportPdf(){
+  $('printHead').textContent = `${lastData.place.name} · ${lastData.place.lat}, ${lastData.place.lon} · actualizado ${new Date(lastData.at).toLocaleString('es-CL')} · ${lastRows.length} días`;
+  const prev = document.title; document.title = fileBase();
+  window.print();
+  setTimeout(() => document.title = prev, 1000);
+}
+['xPdf','xCsv','xTxt'].forEach(id => $(id).addEventListener('click', () => {
+  if(!lastData){ $('xMsg').textContent = 'Espera a que carguen los datos.'; return; }
+  ({xPdf:exportPdf, xCsv:exportCsv, xTxt:exportText})[id]();
+}));
+function chartTheme(print){
+  Object.values(charts).forEach(c => {
+    if(!c) return;
+    const txt = print ? '#333' : '#b7c2cf', grid = print ? 'rgba(0,0,0,.1)' : 'rgba(255,255,255,.08)';
+    Object.values(c.options.scales).forEach(sc => { sc.ticks = {...sc.ticks, color:txt}; sc.title = {...sc.title, color:txt}; sc.grid = {...sc.grid, color:grid}; });
+    c.options.plugins.legend.labels.color = txt;
+    c.data.datasets.forEach(d => { if(d.label==='Prob. escenarios'){ d.borderColor = d.backgroundColor = print ? '#111' : '#ffffff'; } });
+    c.update('none'); c.resize();
+  });
+}
+window.addEventListener('beforeprint', () => chartTheme(true));
+window.addEventListener('afterprint', () => chartTheme(false));
+
+// ---------- range ----------
+function updateRangeUI(){
+  document.querySelectorAll('#range button').forEach(b => b.classList.toggle('on', +b.dataset.d===DAYS));
+  $('daysTitle').textContent = `Los próximos ${DAYS} días`;
+  $('caution').hidden = DAYS < 15;
+  $('cautionExtra').textContent = DAYS > 16
+    ? 'Después del día 16 ya no hay modelos deterministas: esos días muestran solo la probabilidad de lluvia de los escenarios del GEFS.'
+    : 'Desde el día 11 quedan menos modelos (ICON llega a ~7 días, GEM a 10, JMA a 11).';
+}
+
 // ---------- UI ----------
 function setPlace(p){
   current = p;
@@ -579,7 +733,8 @@ function setPlace(p){
 }
 
 async function run(){
-  const key = 'pronostico_'+current.key;
+  const key = 'pronostico_'+current.key+'_'+DAYS;
+  updateRangeUI();
   $('days').innerHTML = '<div class="loading">Cargando modelos…</div>';
   try{
     const data = await load(current);
@@ -611,6 +766,12 @@ $('views').addEventListener('click', e => {
   $('view-models').hidden = v!=='models';
   $('placeBar').hidden = v!=='forecast';
   if(v==='forecast') Object.values(charts).forEach(c => c && c.resize());
+});
+$('range').addEventListener('click', e => {
+  const b = e.target.closest('button'); if(!b) return;
+  DAYS = +b.dataset.d;
+  try{ localStorage.setItem('dias', DAYS); }catch(err){}
+  run();
 });
 $('wprod').addEventListener('change', renderWindy);
 $('wover').addEventListener('change', renderWindy);
