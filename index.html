@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pronóstico Cochamó – El Monstruo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<style>
+  :root{
+    --ink:#f3f5f7; --muted:#b7c2cf; --faint:#8a97a6;
+    --glass:rgba(16,22,30,.62); --glass-2:rgba(255,255,255,.06); --line:rgba(255,255,255,.12);
+    --good:#3ccf8e; --mid:#f2b84b; --bad:#ff6b6b; --none:#8894a3; --accent:#7cc4ff;
+    --radius:18px;
+  }
+  *{box-sizing:border-box}
+  html{background:#0c1219}
+  body{
+    margin:0; min-height:100vh; color:var(--ink);
+    font:15px/1.5 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+  }
+  body::before{content:"";position:fixed;inset:0;z-index:-1;background:
+      linear-gradient(180deg, rgba(8,12,18,.35) 0%, rgba(8,12,18,.55) 40%, rgba(8,12,18,.92) 100%),
+      var(--bgimg, none) center/cover no-repeat,
+      url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 1600 900%22 preserveAspectRatio=%22xMidYMax slice%22%3E %3Cdefs%3E %3ClinearGradient id=%22sky%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%236f9cc4%22/%3E%3Cstop offset=%22.55%22 stop-color=%22%23b9cfe0%22/%3E%3Cstop offset=%221%22 stop-color=%22%23e4ecf1%22/%3E%3C/linearGradient%3E %3ClinearGradient id=%22g1%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23d9dde1%22/%3E%3Cstop offset=%221%22 stop-color=%22%238f99a3%22/%3E%3C/linearGradient%3E %3ClinearGradient id=%22g2%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%23c3c8cd%22/%3E%3Cstop offset=%221%22 stop-color=%22%236c7781%22/%3E%3C/linearGradient%3E %3ClinearGradient id=%22f%22 x1=%220%22 y1=%220%22 x2=%220%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%232f4a3a%22/%3E%3Cstop offset=%221%22 stop-color=%22%2314231b%22/%3E%3C/linearGradient%3E %3C/defs%3E %3Crect width=%221600%22 height=%22900%22 fill=%22url(%23sky)%22/%3E %3Cpath d=%22M0 520 L120 470 L260 500 L400 430 L560 480 L720 410 L900 470 L1060 400 L1240 460 L1420 420 L1600 470 V900 H0Z%22 fill=%22%239fb3c4%22 opacity=%22.7%22/%3E %3Cpath d=%22M-20 900 V560 C40 420 120 330 230 300 C330 280 400 330 430 420 L470 560 V900Z%22 fill=%22url(%23g1)%22/%3E %3Cpath d=%22M380 900 V600 C430 470 520 380 640 350 C720 335 760 360 790 330 C840 280 960 250 1040 300 C1110 345 1130 450 1150 600 V900Z%22 fill=%22url(%23g2)%22/%3E %3Cpath d=%22M1080 900 V580 C1120 470 1200 380 1300 360 C1400 345 1480 400 1540 470 C1580 520 1610 560 1620 600 V900Z%22 fill=%22url(%23g1)%22/%3E %3Cpath d=%22M640 350 C660 450 650 560 640 700 M1040 300 C1010 420 1000 520 990 700 M230 300 C250 400 255 500 250 640 M1300 360 C1290 450 1290 540 1300 680%22 stroke=%22%23ffffff%22 stroke-opacity=%22.18%22 stroke-width=%223%22 fill=%22none%22/%3E %3Cpath d=%22M0 900 V700 C80 680 140 650 220 665 C300 640 360 690 440 670 C520 640 600 680 700 660 C800 640 880 690 980 665 C1080 640 1160 690 1260 670 C1360 650 1460 690 1600 660 V900Z%22 fill=%22url(%23f)%22/%3E %3Cpath d=%22M0 900 V780 C120 760 220 790 340 770 C460 750 560 790 700 770 C840 750 960 795 1100 775 C1240 755 1380 790 1600 765 V900Z%22 fill=%22%230f1b14%22/%3E %3C/svg%3E") center bottom/cover no-repeat,
+      linear-gradient(180deg,#8fb6d8 0%,#c9dbe9 45%,#e9eef2 60%);}
+  a{color:var(--accent)}
+  .wrap{max-width:1180px;margin:auto;padding:0 18px}
+
+  /* hero */
+  header{padding:42px 0 18px}
+  .eyebrow{letter-spacing:.14em;text-transform:uppercase;font-size:12px;color:var(--muted);font-weight:600}
+  h1{font-family:Fraunces,Georgia,serif;font-weight:700;font-size:clamp(30px,5vw,52px);line-height:1.05;margin:6px 0 10px;text-shadow:0 2px 24px rgba(0,0,0,.35)}
+  .lede{color:var(--muted);max-width:640px;margin:0}
+  .hero-row{display:flex;flex-wrap:wrap;gap:16px;align-items:stretch;margin-top:22px}
+  .window{flex:1 1 320px;background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:var(--radius);padding:18px 20px}
+  .window .k{font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);font-weight:600}
+  .window .v{font-family:Fraunces,Georgia,serif;font-size:28px;margin-top:4px}
+  .window .s{color:var(--muted);font-size:13.5px;margin-top:4px}
+
+  /* controls */
+  .seg{display:inline-flex;flex-wrap:wrap;gap:4px;background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:999px;padding:4px}
+  .seg button{border:0;background:transparent;color:var(--muted);padding:8px 14px;border-radius:999px;font:inherit;font-weight:500;cursor:pointer}
+  .seg button.on{background:#fff;color:#0d141c}
+  .controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:18px 0 4px}
+  details.custom{color:var(--muted);font-size:13.5px}
+  details.custom summary{cursor:pointer;list-style:none;padding:8px 12px;border-radius:999px;background:var(--glass);border:1px solid var(--line)}
+  details.custom[open] summary{margin-bottom:8px}
+  .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+  input,select{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:10px;background:rgba(0,0,0,.35);color:var(--ink);width:120px}
+  select{width:auto}
+  .btn{border:1px solid var(--line);background:#fff;color:#0d141c;padding:8px 14px;border-radius:999px;cursor:pointer;font:inherit;font-weight:600}
+  .stamp{font-size:12.5px;color:var(--faint);margin-top:8px}
+
+  /* cards */
+  .card{background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:var(--radius);padding:20px;margin:16px 0}
+  h2{font-family:Fraunces,Georgia,serif;font-weight:600;font-size:22px;margin:0 0 4px}
+  .card .hint{color:var(--muted);font-size:13.5px;margin:0 0 14px}
+
+  /* day strip */
+  .days{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
+  .day{position:relative;background:var(--glass-2);border:1px solid var(--line);border-radius:14px;padding:14px 14px 12px;overflow:hidden}
+  .day::before{content:"";position:absolute;inset:0 0 auto 0;height:4px;background:var(--c)}
+  .day .d{font-weight:600;text-transform:capitalize}
+  .day .badge{display:inline-block;margin-top:6px;padding:2px 10px;border-radius:999px;font-size:12px;font-weight:700;color:#0d141c;background:var(--c)}
+  .day .ico{width:46px;height:46px;margin:8px 0 2px}
+  .day .t{font-size:20px;font-weight:600}
+  .day .t span{color:var(--muted);font-weight:500;font-size:15px}
+  .bar{height:6px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden;margin:8px 0 4px}
+  .bar i{display:block;height:100%;background:linear-gradient(90deg,#7cc4ff,#4f8cff)}
+  .meta{display:grid;grid-template-columns:1fr auto;gap:2px 8px;font-size:12.5px;color:var(--muted)}
+  .meta b{color:var(--ink);font-weight:600;text-align:right}
+  .warn{color:var(--bad)!important}
+  .legend{display:flex;flex-wrap:wrap;gap:16px;font-size:12.5px;color:var(--muted);margin-top:14px}
+  .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+
+  @media (max-width:560px){.seg{border-radius:16px}.seg button{border-radius:12px}.days{grid-template-columns:1fr 1fr;gap:8px}.day{padding:11px 10px 10px}.day .t{font-size:17px}.meta{font-size:11.5px}.card{padding:14px}header{padding-top:26px}}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  @media (max-width:860px){.grid2{grid-template-columns:1fr}}
+  .chart{position:relative;height:300px}
+
+  .scroll{overflow-x:auto}
+  table{border-collapse:collapse;width:100%;font-size:13.5px;font-variant-numeric:tabular-nums}
+  th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}
+  th:first-child,td:first-child{text-align:left}
+  thead th{color:var(--muted);font-weight:600;font-size:12px;text-transform:capitalize}
+  tbody tr:hover{background:rgba(255,255,255,.04)}
+  .muted{color:var(--muted)}
+  table.info td,table.info th{text-align:left;white-space:normal;vertical-align:top}
+  table.info td:first-child{white-space:nowrap;font-weight:600}
+  ul{padding-left:20px} li{margin:5px 0}
+  p{margin:0 0 10px}
+  .sub{color:var(--muted);font-size:13px}
+
+  .links{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+  .links a{display:block;padding:12px 14px;border:1px solid var(--line);border-radius:12px;color:var(--ink);text-decoration:none;background:var(--glass-2);transition:.15s}
+  .links a small{display:block;color:var(--muted)}
+  .links a:hover{border-color:var(--accent);transform:translateY(-1px)}
+  iframe{width:100%;height:480px;border:0;border-radius:12px}
+  [hidden]{display:none!important}
+  .bgpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-top:12px}
+  .bgpick button{position:relative;border:2px solid transparent;border-radius:12px;padding:0;overflow:hidden;cursor:pointer;background:#1d2630;aspect-ratio:16/10;color:var(--ink);font:inherit}
+  .bgpick button img{width:100%;height:100%;object-fit:cover;display:block;color:transparent;font-size:0}
+  .bgpick button span{position:absolute;left:0;right:0;bottom:0;padding:5px 8px;font-size:11.5px;text-align:left;background:linear-gradient(transparent,rgba(0,0,0,.75))}
+  .bgpick button.on{border-color:#fff}
+  .bgpick .own{display:flex;align-items:center;justify-content:center;text-align:center;padding:10px;font-size:12.5px;color:var(--muted)}
+  footer{color:var(--faint);font-size:12.5px;padding:10px 0 36px}
+  .loading{color:var(--muted);padding:20px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="eyebrow">Valle Cochamó · Los Lagos, Chile</div>
+  <h1>Pronóstico para El Monstruo</h1>
+  <p class="lede">Diez días comparando seis modelos globales y cuatro sistemas de escenarios, pensado para decidir cuándo la pared está seca.</p>
+
+  <div class="controls">
+    <div class="seg" id="views">
+      <button class="on" data-view="forecast">Pronóstico</button>
+      <button data-view="models">Sobre los modelos</button>
+    </div>
+  </div>
+
+  <div id="placeBar">
+    <div class="controls">
+      <div class="seg" id="tabs"></div>
+      <details class="custom">
+        <summary>Otro punto</summary>
+        <div class="row">
+          <input id="coords" type="text" inputmode="text" autocomplete="off" spellcheck="false" style="width:300px;max-width:100%" placeholder="-41.4489, -72.1192  o  41°26'56&quot;S 72°07'09&quot;W">
+          <input id="elev" type="number" step="10" placeholder="Altura m (auto)">
+          <button class="btn" id="go">Ver</button>
+        </div>
+        <div class="sub" id="coordMsg" style="margin-top:6px">Pega las coordenadas tal como las copias de Google Maps: decimales o grados, minutos y segundos.</div>
+      </details>
+    </div>
+    <div class="hero-row">
+      <div class="window"><div class="k">Próxima ventana buena</div><div class="v" id="winV">—</div><div class="s" id="winS"></div></div>
+      <div class="window"><div class="k">Hoy en <span id="placeName"></span></div><div class="v" id="todayV">—</div><div class="s" id="todayS"></div></div>
+    </div>
+    <div class="stamp" id="stamp"></div>
+  </div>
+</header>
+
+<main id="view-models" hidden>
+
+  <section class="card">
+    <h2>Cómo leer los modelos</h2>
+    <p>Un modelo determinista entrega un solo pronóstico. Un pronóstico por escenarios corre el mismo modelo decenas de veces, cada vez con condiciones iniciales un poco distintas: si la mayoría de los escenarios coincide, el pronóstico es más confiable. En esta página los milímetros de lluvia vienen de los deterministas y la probabilidad, de los escenarios.</p>
+    <ul>
+      <li><b>Días 1–3:</b> casi todos los modelos son buenos; fíjate en el detalle (hora de entrada del frente, ráfagas).</li>
+      <li><b>Días 4–7:</b> confía más en ECMWF y en el consenso; si los modelos discrepan mucho, la incertidumbre es alta.</li>
+      <li><b>Días 8–10:</b> solo sirve la tendencia (¿viene un frente o una alta presión?). Usa la probabilidad de los escenarios, no los milímetros.</li>
+      <li><b>Cordillera:</b> los modelos globales suavizan el relieve de los Andes. En la ladera expuesta al viento del oeste suelen subestimar la lluvia, y la cumbre es más fría y ventosa que la celda del modelo. Por eso la pestaña de cumbre corrige la temperatura según la altura.</li>
+    </ul>
+  </section>
+
+  <section class="card">
+    <h2>Modelos deterministas</h2>
+    <div class="scroll"><table class="info">
+      <thead><tr><th>Modelo</th><th>Quién lo hace</th><th>Resolución</th><th>Alcance</th><th>Corridas</th><th>Para qué sirve aquí</th></tr></thead>
+      <tbody>
+        <tr><td><span style="color:#2563eb">■</span> ECMWF IFS</td><td>Centro Europeo de Pronóstico a Plazo Medio</td><td>~25 km (datos abiertos 0,25°)</td><td>15 días</td><td>4 al día</td><td>Referencia mundial a plazo medio. Si tienes que elegir uno solo, este.</td></tr>
+        <tr><td><span style="color:#7c3aed">■</span> ECMWF AIFS</td><td>Centro Europeo (modelo de inteligencia artificial)</td><td>~25 km</td><td>15 días</td><td>4 al día</td><td>Muy bueno ubicando sistemas a gran escala; tiende a suavizar extremos de lluvia y viento. Útil para confirmar la tendencia de IFS.</td></tr>
+        <tr><td><span style="color:#dc2626">■</span> GFS</td><td>NOAA (EE. UU.)</td><td>~13–25 km</td><td>16 días</td><td>4 al día</td><td>El modelo global estadounidense. Algo menos preciso que ECMWF; útil como segunda opinión y para ver más lejos.</td></tr>
+        <tr><td><span style="color:#059669">■</span> ICON</td><td>Servicio Meteorológico Alemán (DWD)</td><td>~13 km</td><td>7,5 días</td><td>4 al día</td><td>Buena resolución global; bueno para la llegada de frentes en los próximos días.</td></tr>
+        <tr><td><span style="color:#d97706">■</span> GEM</td><td>Servicio Meteorológico de Canadá (ECCC)</td><td>~15 km</td><td>10 días</td><td>2 al día</td><td>Otra opinión independiente; a veces exagera la lluvia.</td></tr>
+        <tr><td><span style="color:#65a30d">■</span> JMA</td><td>Agencia Meteorológica de Japón</td><td>~55 km</td><td>11 días</td><td>4 al día</td><td>Resolución gruesa; mira solo la tendencia.</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="card">
+    <h2>Escenarios (probabilidad de lluvia)</h2>
+    <div class="scroll"><table class="info">
+      <thead><tr><th>Sistema</th><th>Escenarios</th><th>Alcance aquí</th><th>Comentario</th></tr></thead>
+      <tbody>
+        <tr><td>ECMWF ENS</td><td>51</td><td>10 días (llega a 15)</td><td>El sistema de escenarios más confiable para plazo medio.</td></tr>
+        <tr><td>GEFS</td><td>31</td><td>10 días (llega a 35)</td><td>Escenarios del GFS; suele tener menos dispersión de la real.</td></tr>
+        <tr><td>GEM ENS</td><td>21</td><td>10 días (llega a 16)</td><td>Escenarios del modelo canadiense; aporta diversidad.</td></tr>
+        <tr><td>ICON EPS</td><td>40</td><td>~7 días</td><td>Buena resolución; después del día 7 no aporta datos.</td></tr>
+      </tbody>
+    </table></div>
+    <p class="sub">Resoluciones y alcances aproximados según la documentación pública de cada centro y de Open-Meteo; pueden cambiar con nuevas versiones de los modelos.</p>
+  </section>
+
+  <section class="card">
+    <h2>Variables de la tabla</h2>
+    <ul>
+      <li><b>Prob. lluvia:</b> promedio, entre los cuatro sistemas, del % de escenarios con ≥1 mm ese día.</li>
+      <li><b>Lluvia mm:</b> mediana de los modelos deterministas y, entre paréntesis, el menor y el mayor valor. Un rango amplio indica que los modelos no se ponen de acuerdo.</li>
+      <li><b>Ráfagas:</b> máximo diario a 10 m; en rojo desde 60 km/h. En la arista y la cumbre puede ser bastante más.</li>
+      <li><b>Isoterma 0 °C:</b> altura máxima entre las 10 y las 18 h. Si queda bajo la cumbre, esperen nieve dura o hielo en el nevero; si llueve con isoterma alta, la nieve se ablanda.</li>
+      <li><b>Sol h:</b> horas de sol directo; con más sol y viento la pared seca antes.</li>
+    </ul>
+  </section>
+
+</main>
+
+<main id="view-forecast">
+  <section class="card">
+    <h2>Los próximos 10 días</h2>
+    <p class="hint">La franja de color resume las condiciones para escalar. La barra muestra la probabilidad de lluvia según los escenarios.</p>
+    <div class="days" id="days"><div class="loading">Cargando modelos…</div></div>
+    <div class="legend">
+      <span><i class="dot" style="background:var(--good)"></i><b>Buena</b>: probabilidad &lt;30 % ese día y el anterior</span>
+      <span><i class="dot" style="background:var(--mid)"></i><b>Dudosa</b>: 30–60 % o llovió el día anterior</span>
+      <span><i class="dot" style="background:var(--bad)"></i><b>Mala</b>: &gt;60 % o mediana ≥5 mm</span>
+    </div>
+  </section>
+
+  <div class="grid2">
+    <section class="card">
+      <h2>Lluvia por modelo</h2>
+      <p class="hint">Barras: mm/día de cada modelo. Línea: probabilidad según los escenarios.</p>
+      <div class="chart"><canvas id="cPrecip"></canvas></div>
+    </section>
+    <section class="card">
+      <h2>Temperatura e isoterma 0 °C</h2>
+      <p class="hint">Mediana de los modelos. La isoterma es la altura máxima de 10 a 18 h.</p>
+      <div class="chart"><canvas id="cTemp"></canvas></div>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>Detalle por modelo</h2>
+    <p class="hint">Lluvia en mm/día (más azul = más lluvia). “—” = el modelo no llega tan lejos.</p>
+    <div class="scroll"><table id="byModel"></table></div>
+  </section>
+
+  <section class="card">
+    <h2>Windy</h2>
+    <div class="row" style="margin:6px 0 12px">
+      <select id="wprod"><option value="ecmwf">ECMWF</option><option value="gfs">GFS</option><option value="icon">ICON</option></select>
+      <select id="wover"><option value="rain">Lluvia</option><option value="wind">Viento</option><option value="clouds">Nubes</option><option value="temp">Temperatura</option><option value="freezing">Isoterma 0 °C</option></select>
+    </div>
+    <iframe id="windy" loading="lazy" title="Windy"></iframe>
+  </section>
+
+  <section class="card">
+    <h2>Otras páginas para contrastar</h2>
+    <div class="links" id="links" style="margin-top:12px"></div>
+  </section>
+</main>
+
+<section class="card">
+  <h2>Imagen de fondo</h2>
+  <p class="hint">Fotos del Valle Cochamó con licencia libre de Wikimedia Commons. La elección queda guardada en este navegador.</p>
+  <div class="bgpick" id="bgpick"></div>
+  <p class="sub" id="bgcredit" style="margin-top:10px"></p>
+</section>
+
+<footer>
+  Datos: <a href="https://open-meteo.com/" target="_blank" rel="noopener">Open-Meteo</a> (CC BY 4.0), con modelos de ECMWF, NOAA, DWD, ECCC y JMA. Mapa: Windy.com.
+  El último resultado queda guardado en este navegador para verlo sin conexión. No reemplaza el criterio en terreno.
+</footer>
+</div>
+
+<script>
+
+const PLACES = [
+  {key:'pueblo', short:'Pueblo', name:'Pueblo Cochamó', lat:-41.4923, lon:-72.3084, elev:null},
+  {key:'valle', short:'Valle', name:'el valle', lat:-41.42, lon:-72.1347, elev:null},
+  {key:'base', short:'Base El Monstruo', name:'la base de El Monstruo', lat:-41.4489, lon:-72.1192, elev:null},
+  {key:'cumbre', short:'Cumbre (~1.900 m)', name:'la cumbre (~1.900 m)', lat:-41.4489, lon:-72.1192, elev:1900},
+];
+const MODELS = [
+  {id:'ecmwf_ifs025',        name:'ECMWF IFS',    color:'#2563eb'},
+  {id:'ecmwf_aifs025_single',name:'ECMWF AIFS',   color:'#7c3aed'},
+  {id:'gfs_seamless',        name:'GFS',          color:'#dc2626'},
+  {id:'icon_seamless',       name:'ICON',         color:'#059669'},
+  {id:'gem_seamless',        name:'GEM',          color:'#d97706'},
+  {id:'jma_seamless',        name:'JMA',          color:'#65a30d'},
+];
+const ENSEMBLES = [
+  {id:'ecmwf_ifs025_ensemble', name:'ECMWF ENS'},
+  {id:'ncep_gefs_seamless',    name:'GEFS'},
+  {id:'gem_global_ensemble',   name:'GEM ENS'},
+  {id:'icon_seamless_eps',     name:'ICON EPS'},
+];
+const DAYS = 10, TZ = 'America/Santiago';
+const DAILY = 'temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_hours,wind_speed_10m_max,wind_gusts_10m_max,sunshine_duration';
+
+let current = PLACES[2];
+let charts = {};
+
+// ---------- helpers ----------
+const $ = id => document.getElementById(id);
+const median = a => { const v = a.filter(x => x!=null && !isNaN(x)).sort((x,y)=>x-y); if(!v.length) return null; const m=Math.floor(v.length/2); return v.length%2 ? v[m] : (v[m-1]+v[m])/2; };
+const fmt = (x,d=0) => x==null ? '—' : x.toFixed(d);
+const dayLabel = iso => { const d = new Date(iso+'T12:00:00'); return d.toLocaleDateString('es-CL',{weekday:'short', day:'numeric', month:'numeric'}); };
+
+// Picks a variable from an Open-Meteo section, accepting a model suffix (var or var_model).
+function pick(section, v){
+  if(!section) return null;
+  if(section[v]) return section[v];
+  const k = Object.keys(section).find(k => k.startsWith(v+'_') && !/_member\d+/.test(k));
+  return k ? section[k] : null;
+}
+
+function buildUrl(base, p, params){
+  const u = new URL(base);
+  u.searchParams.set('latitude', p.lat);
+  u.searchParams.set('longitude', p.lon);
+  if(p.elev!=null && p.elev!=='') u.searchParams.set('elevation', p.elev);
+  u.searchParams.set('timezone', TZ);
+  u.searchParams.set('forecast_days', DAYS);
+  u.searchParams.set('wind_speed_unit','kmh');
+  for(const [k,v] of Object.entries(params)) u.searchParams.set(k,v);
+  return u.toString();
+}
+
+async function getJSON(url){
+  const r = await fetch(url);
+  if(!r.ok) throw new Error(r.status+' '+(await r.text()).slice(0,200));
+  return r.json();
+}
+
+// ---------- data ----------
+async function load(p){
+  const det = await Promise.allSettled(MODELS.map(m =>
+    getJSON(buildUrl('https://api.open-meteo.com/v1/forecast', p, {daily:DAILY, hourly:'freezing_level_height', models:m.id}))
+  ));
+  const ens = await Promise.allSettled(ENSEMBLES.map(e =>
+    getJSON(buildUrl('https://ensemble-api.open-meteo.com/v1/ensemble', p, {daily:'precipitation_sum', models:e.id}))
+  ));
+
+  // dates come from the first model that answered
+  const firstOk = det.find(r => r.status==='fulfilled');
+  if(!firstOk) throw new Error('Ningún modelo respondió. Revisa la conexión.');
+  const dates = firstOk.value.daily.time.slice(0, DAYS);
+
+  const models = MODELS.map((m,i) => {
+    const r = det[i];
+    if(r.status!=='fulfilled') return {...m, ok:false, err:String(r.reason)};
+    const d = r.value.daily, h = r.value.hourly;
+    const idx = dates.map(t => d.time.indexOf(t));
+    const get = v => { const a = pick(d,v); return idx.map(j => a && j>=0 ? a[j] : null); };
+    // freezing level: max between 10:00 and 18:00 local
+    let fz = dates.map(()=>null);
+    const fh = pick(h,'freezing_level_height');
+    if(fh){
+      fz = dates.map(t => {
+        const vals = h.time.map((ts,k)=> ts.startsWith(t) && +ts.slice(11,13)>=10 && +ts.slice(11,13)<=18 ? fh[k] : null).filter(x=>x!=null);
+        return vals.length ? Math.max(...vals) : null;
+      });
+    }
+    return {...m, ok:true,
+      tmax:get('temperature_2m_max'), tmin:get('temperature_2m_min'),
+      precip:get('precipitation_sum'), phours:get('precipitation_hours'),
+      wind:get('wind_speed_10m_max'), gust:get('wind_gusts_10m_max'),
+      sun:get('sunshine_duration').map(s => s==null?null:s/3600), fz};
+  });
+
+  const ensembles = ENSEMBLES.map((e,i) => {
+    const r = ens[i];
+    if(r.status!=='fulfilled') return {...e, ok:false};
+    const d = r.value.daily;
+    const keys = Object.keys(d).filter(k => /^precipitation_sum(_member\d+)?(_.+)?$/.test(k));
+    const idx = dates.map(t => d.time.indexOf(t));
+    const prob = idx.map(j => {
+      if(j<0) return null;
+      const vals = keys.map(k => d[k][j]).filter(x => x!=null);
+      if(vals.length < 5) return null;
+      return 100 * vals.filter(x => x>=1).length / vals.length;
+    });
+    return {...e, ok:true, n:keys.length, prob};
+  });
+
+  return {place:p, dates, models, ensembles, at:new Date().toISOString()};
+}
+
+// ---------- analysis ----------
+function analyse(data){
+  const {dates, models, ensembles} = data;
+  const ok = models.filter(m=>m.ok);
+  return dates.map((t,i) => {
+    const pr = ok.map(m=>m.precip[i]).filter(x=>x!=null);
+    const probs = ensembles.filter(e=>e.ok).map(e=>e.prob[i]).filter(x=>x!=null);
+    const prob = probs.length ? probs.reduce((a,b)=>a+b,0)/probs.length : null;
+    return {
+      date:t,
+      prob,
+      pMed: median(pr), pMin: pr.length?Math.min(...pr):null, pMax: pr.length?Math.max(...pr):null,
+      nModels: pr.length,
+      tmax: median(ok.map(m=>m.tmax[i])), tmin: median(ok.map(m=>m.tmin[i])),
+      gust: median(ok.map(m=>m.gust[i])),
+      sun: median(ok.map(m=>m.sun[i])),
+      fz: median(ok.map(m=>m.fz[i])),
+    };
+  }).map((d,i,arr) => {
+    const prev = arr[i-1];
+    let s = 'n';
+    if(d.prob!=null || d.pMed!=null){
+      const p = d.prob ?? (d.pMed>=1 ? 70 : 10);
+      const prevWet = prev ? ((prev.prob ?? 0) >= 30 || (prev.pMed ?? 0) >= 1) : false;
+      if(p > 60 || (d.pMed ?? 0) >= 5) s='b';
+      else if(p >= 30 || prevWet) s='m';
+      else s='g';
+    }
+    return {...d, status:s};
+  });
+}
+
+
+// ---------- icons ----------
+const ICON = {
+  sun:`<svg viewBox="0 0 48 48" class="ico"><circle cx="24" cy="24" r="9" fill="#ffd166"/><g stroke="#ffd166" stroke-width="3" stroke-linecap="round">${[0,45,90,135,180,225,270,315].map(a=>{const r=a*Math.PI/180;return `<line x1="${24+15*Math.cos(r)}" y1="${24+15*Math.sin(r)}" x2="${24+20*Math.cos(r)}" y2="${24+20*Math.sin(r)}"/>`}).join('')}</g></svg>`,
+  part:`<svg viewBox="0 0 48 48" class="ico"><circle cx="18" cy="17" r="8" fill="#ffd166"/><path d="M14 36h22a7 7 0 0 0 0-14 10 10 0 0 0-19 3 6 6 0 0 0-3 11z" fill="#e6edf5"/></svg>`,
+  cloud:`<svg viewBox="0 0 48 48" class="ico"><path d="M11 34h26a8 8 0 0 0 0-16 12 12 0 0 0-23 3 7 7 0 0 0-3 13z" fill="#c9d3de"/></svg>`,
+  rain:`<svg viewBox="0 0 48 48" class="ico"><path d="M11 28h26a8 8 0 0 0 0-16 12 12 0 0 0-23 3 7 7 0 0 0-3 13z" fill="#aab6c4"/><g stroke="#7cc4ff" stroke-width="3" stroke-linecap="round"><line x1="16" y1="33" x2="13" y2="41"/><line x1="25" y1="33" x2="22" y2="41"/><line x1="34" y1="33" x2="31" y2="41"/></g></svg>`,
+};
+function iconFor(r){
+  const p = r.prob ?? (r.pMed>=1?70:10);
+  if(p>=60 || (r.pMed??0)>=5) return ICON.rain;
+  if(p>=35) return ICON.cloud;
+  if((r.sun??0) >= 8 && p < 20) return ICON.sun;
+  return ICON.part;
+}
+const COLOR = {g:'var(--good)', m:'var(--mid)', b:'var(--bad)', n:'var(--none)'};
+const LABEL = {g:'Buena', m:'Dudosa', b:'Mala', n:'Sin datos'};
+const dayLong = iso => new Date(iso+'T12:00:00').toLocaleDateString('es-CL',{weekday:'short', day:'numeric', month:'short'});
+
+// ---------- render ----------
+function render(data){
+  const rows = analyse(data);
+  const p = data.place;
+  $('placeName').textContent = p.name;
+  $('stamp').textContent = `${p.lat}, ${p.lon}${p.elev?` · ${p.elev} m`:''} · actualizado ${new Date(data.at).toLocaleString('es-CL')}`;
+
+  // best window: first run of consecutive "g"
+  let s=-1,e=-1;
+  for(let i=0;i<rows.length;i++){ if(rows[i].status==='g'){ if(s<0) s=i; e=i; } else if(s>=0) break; }
+  if(s>=0){
+    $('winV').textContent = s===e ? dayLong(rows[s].date) : `${dayLong(rows[s].date)} → ${dayLong(rows[e].date)}`;
+    const probs = rows.slice(s,e+1).map(r=>r.prob).filter(x=>x!=null);
+    $('winS').textContent = `${e-s+1} día${e>s?'s':''} · prob. de lluvia máx. ${probs.length?Math.round(Math.max(...probs)):'—'} %`;
+  } else {
+    $('winV').textContent = 'Ninguna en 10 días';
+    $('winS').textContent = 'Ningún día cumple el criterio de dos días secos seguidos.';
+  }
+  const t0 = rows[0];
+  $('todayV').innerHTML = `${fmt(t0.tmax)}° / ${fmt(t0.tmin)}° · <span style="color:${COLOR[t0.status]}">${LABEL[t0.status]}</span>`;
+  $('todayS').textContent = `Lluvia ${fmt(t0.pMed,1)} mm · prob. ${t0.prob==null?'—':Math.round(t0.prob)+' %'} · ráfagas ${fmt(t0.gust)} km/h`;
+
+  // day cards
+  $('days').innerHTML = rows.map(r => `
+    <div class="day" style="--c:${COLOR[r.status]}">
+      <div class="d">${dayLabel(r.date)}</div>
+      <span class="badge">${LABEL[r.status]}</span>
+      ${iconFor(r)}
+      <div class="t">${fmt(r.tmax)}° <span>/ ${fmt(r.tmin)}°</span></div>
+      <div class="bar" title="Probabilidad de lluvia"><i style="width:${r.prob??0}%"></i></div>
+      <div class="meta">
+        <span>Prob. lluvia</span><b>${r.prob==null?'—':Math.round(r.prob)+' %'}</b>
+        <span>Lluvia</span><b>${fmt(r.pMed,1)} mm</b>
+        <span>Rango</span><b>${fmt(r.pMin,1)}–${fmt(r.pMax,1)}</b>
+        <span>Ráfagas</span><b class="${(r.gust??0)>=60?'warn':''}">${fmt(r.gust)} km/h</b>
+        <span>Isoterma 0°</span><b>${r.fz==null?'—':fmt(r.fz)+' m'}</b>
+        <span>Sol</span><b>${fmt(r.sun,1)} h</b>
+      </div>
+    </div>`).join('');
+
+  // per-model table
+  let t = '<thead><tr><th>Modelo</th>' + data.dates.map(d=>`<th>${dayLabel(d)}</th>`).join('') + '</tr></thead><tbody>';
+  for(const m of data.models){
+    t += `<tr><td><i class="dot" style="background:${m.color}"></i>${m.name}${m.ok?'':' <span class="warn">(sin datos)</span>'}</td>`;
+    t += data.dates.map((_,i) => {
+      const v = m.ok ? m.precip[i] : null;
+      const bg = v==null ? '' : `background:rgba(79,140,255,${Math.min(v/20,1)*0.65})`;
+      return `<td style="${bg}">${fmt(v,1)}</td>`;
+    }).join('') + '</tr>';
+  }
+  for(const e of data.ensembles){
+    t += `<tr><td class="muted">${e.name} · prob. ≥1 mm${e.ok?` <small>(${e.n} escenarios)</small>`:' <span class="warn">(sin datos)</span>'}</td>`;
+    t += data.dates.map((_,i)=> `<td class="muted">${e.ok && e.prob[i]!=null ? Math.round(e.prob[i])+' %' : '—'}</td>`).join('') + '</tr>';
+  }
+  $('byModel').innerHTML = t + '</tbody>';
+
+  // charts
+  const labels = data.dates.map(dayLabel);
+  Chart.defaults.color = '#b7c2cf';
+  Chart.defaults.borderColor = 'rgba(255,255,255,.08)';
+  Chart.defaults.font.family = 'Inter, system-ui, sans-serif';
+  const legend = {position:'bottom', labels:{boxWidth:10, boxHeight:10, usePointStyle:true, pointStyle:'circle', padding:14}};
+
+  charts.p?.destroy();
+  charts.p = new Chart($('cPrecip'), {
+    data:{labels, datasets:[
+      ...data.models.filter(m=>m.ok).map(m=>({type:'bar', label:m.name, data:m.precip, backgroundColor:m.color+'cc', borderRadius:3, yAxisID:'y'})),
+      {type:'line', label:'Prob. escenarios', data:rows.map(r=>r.prob), borderColor:'#ffffff', backgroundColor:'#ffffff', borderDash:[5,4], yAxisID:'y2', tension:.3, pointRadius:3}
+    ]},
+    options:{maintainAspectRatio:false, interaction:{mode:'index', intersect:false}, plugins:{legend},
+      scales:{x:{grid:{display:false}}, y:{title:{display:true,text:'mm/día'}, beginAtZero:true},
+              y2:{position:'right', min:0, max:100, grid:{drawOnChartArea:false}, title:{display:true,text:'%'}}}}
+  });
+
+  charts.t?.destroy();
+  charts.t = new Chart($('cTemp'), {
+    data:{labels, datasets:[
+      {type:'line', label:'Máxima °C', data:rows.map(r=>r.tmax), borderColor:'#ff8a65', backgroundColor:'#ff8a65', tension:.35, yAxisID:'y'},
+      {type:'line', label:'Mínima °C', data:rows.map(r=>r.tmin), borderColor:'#7cc4ff', backgroundColor:'rgba(124,196,255,.15)', fill:'-1', tension:.35, yAxisID:'y'},
+      {type:'line', label:'Isoterma 0 °C (m)', data:rows.map(r=>r.fz), borderColor:'#c3a6ff', backgroundColor:'#c3a6ff', borderDash:[4,4], tension:.35, yAxisID:'y2', pointRadius:2},
+    ]},
+    options:{maintainAspectRatio:false, interaction:{mode:'index', intersect:false}, plugins:{legend},
+      scales:{x:{grid:{display:false}}, y:{title:{display:true,text:'°C'}},
+              y2:{position:'right', grid:{drawOnChartArea:false}, title:{display:true,text:'m'}}}}
+  });
+
+  renderWindy(); renderLinks();
+}
+
+function renderWindy(){
+  const p = current, prod = $('wprod').value, ov = $('wover').value;
+  $('windy').src = `https://embed.windy.com/embed2.html?lat=${p.lat}&lon=${p.lon}&detailLat=${p.lat}&detailLon=${p.lon}&zoom=8&level=surface&overlay=${ov}&product=${prod}&menu=&message=true&marker=true&calendar=now&type=map&location=coordinates&detail=true&metricWind=km%2Fh&metricTemp=%C2%B0C`;
+}
+
+function renderLinks(){
+  const p = current;
+  const ns = `${Math.abs(p.lat).toFixed(3)}${p.lat<0?'S':'N'}${Math.abs(p.lon).toFixed(3)}${p.lon<0?'W':'E'}`;
+  const L = [
+    ['Windy', 'ECMWF, GFS, ICON y meteograma', `https://www.windy.com/${p.lat}/${p.lon}?${p.lat},${p.lon},10`],
+    ['Meteoblue (14 días)', 'Multimodelo y meteograma', `https://www.meteoblue.com/es/tiempo/14-dias/${ns}`],
+    ['Meteoblue multimodelo', 'Compara ~20 modelos', `https://www.meteoblue.com/es/tiempo/pronostico/multimodel/${ns}`],
+    ['Yr (MET Noruega)', 'Pronóstico ECMWF por horas', `https://www.yr.no/es/tiempo/tabla-diaria/${p.lat},${p.lon}`],
+    ['Ventusky', 'Mapas de lluvia y viento', `https://www.ventusky.com/?p=${p.lat};${p.lon};9&l=rain-3h`],
+    ['Meteored', 'Portal popular en Chile (buscar Cochamó)', 'https://www.meteored.cl/'],
+    ['Mountain-Forecast', 'Pronóstico por altura (buscar cerro cercano)', 'https://www.mountain-forecast.com/'],
+    ['Meteochile (DMC)', 'Avisos y alertas oficiales', 'https://www.meteochile.gob.cl/'],
+  ];
+  $('links').innerHTML = L.map(([n,d,u]) => `<a href="${u}" target="_blank" rel="noopener">${n}<small>${d}</small></a>`).join('');
+}
+
+// ---------- coordinates ----------
+// Accepts "-37.1954, -72.8296" or "37°11'43.3\"S 72°49'46.6\"W" (minutes/seconds optional).
+function parseCoords(text){
+  const t = text.trim().replace(/[′’‘`´]/g,"'").replace(/[″“”]|''/g,'"').replace(/º|˚/g,'°');
+  const dms = /(\d+(?:[.,]\d+)?)\s*°\s*(?:(\d+(?:[.,]\d+)?)\s*'\s*)?(?:(\d+(?:[.,]\d+)?)\s*"\s*)?([NSEOW])/gi;
+  const parts = [...t.matchAll(dms)];
+  if(parts.length === 2){
+    const val = m => {
+      const n = x => x ? parseFloat(x.replace(',','.')) : 0;
+      let v = n(m[1]) + n(m[2])/60 + n(m[3])/3600;
+      const h = m[4].toUpperCase();
+      if(h==='S' || h==='W' || h==='O') v = -v;
+      return {v, h};
+    };
+    const a = val(parts[0]), b = val(parts[1]);
+    let lat, lon;
+    if('NS'.includes(a.h) && 'EWO'.includes(b.h)){ lat=a.v; lon=b.v; }
+    else if('EWO'.includes(a.h) && 'NS'.includes(b.h)){ lat=b.v; lon=a.v; }
+    else return null;
+    return valid(lat,lon);
+  }
+  const nums = t.match(/-?\d+(?:\.\d+)?/g);
+  if(nums && nums.length === 2) return valid(parseFloat(nums[0]), parseFloat(nums[1]));
+  return null;
+  function valid(lat,lon){ return (Math.abs(lat)<=90 && Math.abs(lon)<=180) ? {lat,lon} : null; }
+}
+
+// ---------- UI ----------
+function setPlace(p){
+  current = p;
+  $('coords').value = `${p.lat}, ${p.lon}`; $('elev').value = p.elev ?? '';
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.key===p.key));
+  run();
+}
+
+async function run(){
+  const key = 'pronostico_'+current.key;
+  $('days').innerHTML = '<div class="loading">Cargando modelos…</div>';
+  try{
+    const data = await load(current);
+    try{ localStorage.setItem(key, JSON.stringify(data)); }catch(e){}
+    render(data);
+  }catch(err){
+    let cached = null;
+    try{ cached = JSON.parse(localStorage.getItem(key)); }catch(e){}
+    if(cached){ render(cached); $('stamp').textContent += ' · SIN CONEXIÓN: datos guardados'; }
+    else $('days').innerHTML = `<div class="loading warn">Error: ${err.message}</div>`;
+  }
+}
+
+$('tabs').innerHTML = PLACES.map(p => `<button data-key="${p.key}">${p.short}</button>`).join('');
+$('tabs').addEventListener('click', e => { const k = e.target.dataset.key; if(k) setPlace(PLACES.find(p=>p.key===k)); });
+$('coords').addEventListener('keydown', e => { if(e.key==='Enter') $('go').click(); });
+$('go').addEventListener('click', () => {
+  const c = parseCoords($('coords').value);
+  if(!c){ $('coordMsg').innerHTML = '<span class="warn">No entendí las coordenadas. Ejemplos: <b>-37.1954, -72.8296</b> o <b>37°11\'43.3"S 72°49\'46.6"W</b></span>'; return; }
+  $('coordMsg').textContent = `Usando ${c.lat.toFixed(5)}, ${c.lon.toFixed(5)}`;
+  current = {key:'custom', name:'punto personalizado', lat:+c.lat.toFixed(5), lon:+c.lon.toFixed(5), elev: $('elev').value===''?null:+$('elev').value};
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.remove('on'));
+  run();
+});
+$('views').addEventListener('click', e => {
+  const v = e.target.dataset.view; if(!v) return;
+  document.querySelectorAll('#views button').forEach(b => b.classList.toggle('on', b.dataset.view===v));
+  $('view-forecast').hidden = v!=='forecast';
+  $('view-models').hidden = v!=='models';
+  $('placeBar').hidden = v!=='forecast';
+  if(v==='forecast') Object.values(charts).forEach(c => c && c.resize());
+});
+$('wprod').addEventListener('change', renderWindy);
+$('wover').addEventListener('change', renderWindy);
+
+// ---------- background ----------
+const BACKGROUNDS = [
+  {file:'Chile - Cochamó climbing 09 - granite cliffs and lush valley (7019785251).jpg', name:'Paredes y valle'},
+  {file:'Chile - Cochamó climbing 11 - granite cliffs and lush valley (7019790007).jpg', name:'Granito y bosque'},
+  {file:'Chile - Cochamó climbing 45 - impressive granite of Trinidad (7019836643).jpg', name:'Cerro Trinidad'},
+  {file:'Cerro Trinidad..JPG', name:'Cerro Trinidad (2)'},
+  {file:'Paredes de granito en La Junta.jpg', name:'Paredes de La Junta'},
+  {file:'Amanecer en La Junta.jpg', name:'Amanecer en La Junta'},
+  {file:'Chile - Cochamó climbing 23 - misty mountains (6873698866).jpg', name:'Neblina'},
+  {file:'Chile - Cochamó climbing 16 - mountain sunset (6873687578).jpg', name:'Atardecer'},
+  {file:'Vista cima Cerro Arcoiris..JPG', name:'Desde el Arcoíris'},
+  {own:true, name:'Tu foto (fondo.jpg)'},
+  {none:true, name:'Dibujo (sin foto)'},
+];
+const commonsImg = (f,w) => `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(f.replace(/ /g,'_'))}?width=${w}`;
+const commonsPage = f => `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(f.replace(/ /g,'_'))}`;
+function setBackground(i){
+  const b = BACKGROUNDS[i] || BACKGROUNDS[0];
+  const url = b.own ? 'fondo.jpg' : b.none ? null : commonsImg(b.file, 2400);
+  document.documentElement.style.setProperty('--bgimg', url ? `url("${url}")` : 'none');
+  document.querySelectorAll('#bgpick button').forEach((el,k) => el.classList.toggle('on', k===i));
+  $('bgcredit').innerHTML = b.file
+    ? `Foto actual: <a href="${commonsPage(b.file)}" target="_blank" rel="noopener">${b.file}</a> · Wikimedia Commons (autor y licencia en el enlace).`
+    : b.own ? 'Usando fondo.jpg: súbela a la misma carpeta que index.html en tu repositorio.' : 'Sin foto: paisaje dibujado.';
+  try{ localStorage.setItem('fondo', i); }catch(e){}
+}
+$('bgpick').innerHTML = BACKGROUNDS.map((b,i) => b.file
+  ? `<button data-i="${i}" title="${b.file}"><img loading="lazy" src="${commonsImg(b.file,400)}" alt="${b.name}"><span>${b.name}</span></button>`
+  : `<button data-i="${i}" class="own">${b.name}</button>`).join('');
+$('bgpick').addEventListener('click', e => { const el = e.target.closest('button'); if(el) setBackground(+el.dataset.i); });
+let savedBg = 0; try{ const v = localStorage.getItem('fondo'); if(v!==null) savedBg = +v; }catch(e){}
+setBackground(savedBg);
+
+const q = new URLSearchParams(location.search);
+if(q.get('lat') && q.get('lon')){
+  current = {key:'custom', name:'punto personalizado', lat:+q.get('lat'), lon:+q.get('lon'), elev:q.get('elev')?+q.get('elev'):null};
+  $('coords').value=`${current.lat}, ${current.lon}`; $('elev').value=current.elev??'';
+  run();
+} else {
+  setPlace(PLACES.find(p=>p.key===q.get('lugar')) || PLACES[2]);
+}
+</script>
+</body>
+</html>
