@@ -2,7 +2,12 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0c1219">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Cochamó">
 <title>Pronóstico Cochamó – El Monstruo</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet">
@@ -75,12 +80,15 @@
   .legend{display:flex;flex-wrap:wrap;gap:16px;font-size:12.5px;color:var(--muted);margin-top:14px}
   .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
 
-  @media (max-width:560px){.seg{border-radius:16px}.seg button{border-radius:12px}.days{grid-template-columns:1fr 1fr;gap:8px}.day{padding:11px 10px 10px}.day .t{font-size:17px}.meta{font-size:11.5px}.card{padding:14px}header{padding-top:26px}}
+  @media (max-width:560px){.chart{height:250px}iframe{height:360px}h2{font-size:19px}.wrap{padding:0 12px}input,select{font-size:16px}#coords{width:100%!important}.window .v{font-size:22px}.seg{border-radius:16px}.seg button{border-radius:12px}.days{grid-template-columns:1fr 1fr;gap:8px}.day{padding:11px 10px 10px}.day .t{font-size:17px}.meta{font-size:11.5px}.card{padding:14px}header{padding-top:26px}}
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
   @media (max-width:860px){.grid2{grid-template-columns:1fr}}
   .chart{position:relative;height:300px}
 
-  .scroll{overflow-x:auto}
+  .scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  #byModel td:first-child,#byModel th:first-child{position:sticky;left:0;z-index:1;background:#18202a}
+  html,body{overflow-x:hidden}
+  body{-webkit-text-size-adjust:100%}
   table{border-collapse:collapse;width:100%;font-size:13.5px;font-variant-numeric:tabular-nums}
   th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}
   th:first-child,td:first-child{text-align:left}
@@ -130,7 +138,7 @@
         <summary>Otro punto</summary>
         <div class="row">
           <input id="coords" type="text" inputmode="text" autocomplete="off" spellcheck="false" style="width:300px;max-width:100%" placeholder="-41.4489, -72.1192  o  41°26'56&quot;S 72°07'09&quot;W">
-          <input id="elev" type="number" step="10" placeholder="Altura m (auto)">
+          <input id="elev" type="number" step="10" placeholder="Altura m">
           <button class="btn" id="go">Ver</button>
         </div>
         <div class="sub" id="coordMsg" style="margin-top:6px">Pega las coordenadas tal como las copias de Google Maps: decimales o grados, minutos y segundos.</div>
@@ -484,7 +492,9 @@ function render(data){
   Chart.defaults.color = '#b7c2cf';
   Chart.defaults.borderColor = 'rgba(255,255,255,.08)';
   Chart.defaults.font.family = 'Inter, system-ui, sans-serif';
-  const legend = {position:'bottom', labels:{boxWidth:10, boxHeight:10, usePointStyle:true, pointStyle:'circle', padding:14}};
+  const small = window.innerWidth < 560;
+  const legend = {position:'bottom', labels:{boxWidth:small?8:10, boxHeight:small?8:10, usePointStyle:true, pointStyle:'circle', padding:small?8:14, font:{size:small?10.5:12}}};
+  Chart.defaults.font.size = small ? 10.5 : 12;
 
   charts.p?.destroy();
   charts.p = new Chart($('cPrecip'), {
@@ -623,7 +633,8 @@ const commonsImg = (f,w) => `https://commons.wikimedia.org/wiki/Special:FilePath
 const commonsPage = f => `https://commons.wikimedia.org/wiki/File:${encodeURIComponent(f.replace(/ /g,'_'))}`;
 function setBackground(i){
   const b = BACKGROUNDS[i] || BACKGROUNDS[0];
-  const url = b.own ? 'fondo.jpg' : b.none ? null : commonsImg(b.file, 2400);
+  const w = Math.min(2400, Math.ceil(Math.max(window.innerWidth, window.innerHeight) * (window.devicePixelRatio||1) / 320) * 320);
+  const url = b.own ? 'fondo.jpg' : b.none ? null : commonsImg(b.file, w);
   document.documentElement.style.setProperty('--bgimg', url ? `url("${url}")` : 'none');
   document.querySelectorAll('#bgpick button').forEach((el,k) => el.classList.toggle('on', k===i));
   $('bgcredit').innerHTML = b.file
