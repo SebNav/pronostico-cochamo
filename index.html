@@ -237,8 +237,8 @@
 <body>
 <div class="wrap">
 <header>
-  <div class="eyebrow">Valle Cochamó · Los Lagos, Chile</div>
-  <h1>Pronóstico para El Monstruo</h1>
+  <div class="eyebrow" id="eyebrow">Valle Cochamó · Los Lagos, Chile</div>
+  <h1 id="title">Pronóstico para El Monstruo</h1>
   <p class="lede">Hasta 20 días comparando seis modelos globales y cuatro sistemas de escenarios, pensado para decidir cuándo la pared está seca.</p>
 
   <div class="controls">
@@ -979,7 +979,7 @@ const num = (x,d=1) => x==null ? '' : x.toFixed(d).replace('.', ',');
 function fileBase(){
   const p = lastData.place, d = new Date(lastData.at);
   const slug = (p.short || p.name).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'');
-  return `pronostico-cochamo-${slug}-${d.toISOString().slice(0,10)}`;
+  return `pronostico-${p.key==='custom'?'':'cochamo-'}${slug}-${d.toISOString().slice(0,10)}`;
 }
 function download(name, text, type){
   const blob = new Blob(['﻿'+text], {type});
@@ -1023,7 +1023,7 @@ function exportCsv(){
 async function exportText(){
   const text = summaryText();
   try{
-    if(navigator.share){ await navigator.share({title:'Pronóstico Cochamó', text}); $('xMsg').textContent=''; return; }
+    if(navigator.share){ await navigator.share({title:document.title, text}); $('xMsg').textContent=''; return; }
   }catch(e){ if(e.name==='AbortError') return; }
   try{ await navigator.clipboard.writeText(text); $('xMsg').textContent = 'Texto copiado: pégalo en WhatsApp o donde quieras.'; }
   catch(e){ download(fileBase()+'.txt', text, 'text/plain;charset=utf-8'); $('xMsg').textContent = 'Texto descargado.'; }
@@ -1169,8 +1169,37 @@ function updateRangeUI(){
 }
 
 // ---------- UI ----------
+// Header, tab title and region follow the chosen place; the Cochamó presets keep the original text.
+const HEADER0 = {eyebrow:'Valle Cochamó · Los Lagos, Chile', title:'Pronóstico para El Monstruo', doc:'Pronóstico Cochamó – El Monstruo'};
+function updateHeader(p){
+  const custom = p.key==='custom';
+  const nm = custom ? (p.short && !/^punto /.test(p.name) ? p.short : 'el punto elegido') : null;
+  $('eyebrow').textContent = custom ? (p.region || `${Math.abs(p.lat).toFixed(3)}° ${p.lat<0?'S':'N'} · ${Math.abs(p.lon).toFixed(3)}° ${p.lon<0?'O':'E'}`) : HEADER0.eyebrow;
+  const near = p.region && p.region.includes(' · ') ? p.region.split(' · ')[0] : '';
+  const unnamed = nm === 'el punto elegido';
+  $('title').textContent = !custom ? HEADER0.title : unnamed && near ? `Pronóstico cerca de ${near}` : `Pronóstico para ${nm}`;
+  document.title = !custom ? HEADER0.doc : unnamed ? `Pronóstico ${near ? 'cerca de '+near : p.lat+', '+p.lon}` : `Pronóstico ${nm}` + (near ? ` – ${near}` : '');
+}
+// Readable region from an OpenStreetMap address: "Cochamó · Los Lagos, Chile".
+function regionFrom(a, name){
+  if(!a) return '';
+  const loc = a.village || a.town || a.city || a.hamlet || a.municipality || a.county || '';
+  const state = (a.state || a.region || '').replace(/^Regi[oó]n (de |del )?/i, '');
+  const tail = [state, a.country].filter(Boolean).join(', ');
+  return [loc && loc !== name ? loc : '', tail].filter(Boolean).join(' · ');
+}
+// For map taps and pasted coordinates: look up the nearest place name for the header.
+async function reverseRegion(p){
+  try{
+    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&accept-language=es&zoom=12&lat=${p.lat}&lon=${p.lon}`);
+    if(!r.ok) return;
+    const js = await r.json(); const reg = regionFrom(js.address);
+    if(reg && current === p){ p.region = reg; updateHeader(p); setUrl({lat:p.lat, lon:p.lon, elev:p.elev??'', nombre:p.short||'', region:reg}); }
+  }catch(e){}
+}
+
 function setPlace(p){
-  current = p;
+  current = p; updateHeader(p);
   $('coords').value = ''; $('elev').value = p.elev ?? ''; elevTouched = false;
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.key===p.key));
   setUrl({lugar:p.key});
@@ -1178,13 +1207,17 @@ function setPlace(p){
 }
 
 // A searched place, a map tap or pasted coordinates.
-function usePoint({lat, lon, name, elev}){
+function usePoint({lat, lon, name, elev, region}){
   const e = elevTouched && $('elev').value!=='' ? +$('elev').value : (elev ?? null);
   $('elev').value = e ?? '';
-  current = {key:'custom', name: name || 'punto personalizado', short: name, lat:+(+lat).toFixed(5), lon:+(+lon).toFixed(5), elev:e};
+  const named = name && !/^punto /.test(name);
+  current = {key:'custom', name: name || 'punto personalizado', short: named ? name : undefined, region: region || '',
+             lat:+(+lat).toFixed(5), lon:+(+lon).toFixed(5), elev:e};
   document.querySelectorAll('#tabs button').forEach(b => b.classList.remove('on'));
   $('results').innerHTML = '';
-  setUrl({lat:current.lat, lon:current.lon, elev:current.elev??'', nombre:name||''});
+  setUrl({lat:current.lat, lon:current.lon, elev:current.elev??'', nombre:current.short||'', region:current.region});
+  updateHeader(current);
+  if(!current.region) reverseRegion(current);
   run();
 }
 function setUrl(params){
@@ -1199,7 +1232,7 @@ function setUrl(params){
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function geocode(q){
   try{
-    const u = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=8&extratags=1&accept-language=es'
+    const u = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=8&extratags=1&addressdetails=1&accept-language=es'
             + '&viewbox=-76,-17,-66,-56&q=' + encodeURIComponent(q);
     const r = await fetch(u); if(!r.ok) throw new Error(r.status);
     const js = await r.json();
@@ -1207,14 +1240,16 @@ async function geocode(q){
       const parts = (x.display_name||'').split(',').map(s=>s.trim());
       const ele = x.extratags && parseFloat(x.extratags.ele);
       const peak = ['peak','volcano','mountain_range','saddle','ridge'].includes(x.type);
-      return {lat:+x.lat, lon:+x.lon, name: x.name || parts[0], detail: parts.slice(1).join(', '),
+      const name = x.name || parts[0];
+      return {lat:+x.lat, lon:+x.lon, name, detail: parts.slice(1).join(', '), region: regionFrom(x.address, name),
               ele: isFinite(ele) ? Math.round(ele) : null, peak};
     });
   }catch(err){
     const r = await fetch('https://geocoding-api.open-meteo.com/v1/search?count=8&language=es&name=' + encodeURIComponent(q));
     const js = await r.json();
     return (js.results||[]).map(x => ({lat:x.latitude, lon:x.longitude, name:x.name,
-      detail:[x.admin2,x.admin1,x.country].filter(Boolean).join(', '), ele:x.elevation!=null?Math.round(x.elevation):null, peak:false}));
+      detail:[x.admin2,x.admin1,x.country].filter(Boolean).join(', '),
+      region:[x.admin2 && x.admin2!==x.name ? x.admin2 : '', [(x.admin1||'').replace(/^Regi[oó]n (de |del )?/i,''), x.country].filter(Boolean).join(', ')].filter(Boolean).join(' · '), ele:x.elevation!=null?Math.round(x.elevation):null, peak:false}));
   }
 }
 let lastResults = [];
@@ -1287,7 +1322,7 @@ function showResultsOnMap(list){
 function pickResult(i){
   const r = lastResults[i]; if(!r) return;
   $('coordMsg').textContent = `${r.name} · ${r.lat.toFixed(5)}, ${r.lon.toFixed(5)}`;
-  usePoint({lat:r.lat, lon:r.lon, name:r.name, elev: r.peak ? r.ele : null});
+  usePoint({lat:r.lat, lon:r.lon, name:r.name, elev: r.peak ? r.ele : null, region:r.region});
 }
 
 async function run(){
@@ -1381,7 +1416,10 @@ setBackground(savedBg);
 const q = new URLSearchParams(location.search);
 if(q.get('lat') && q.get('lon')){
   const nm = (q.get('nombre')||'').slice(0,80);
-  current = {key:'custom', name: nm || 'punto personalizado', short: nm || undefined, lat:+q.get('lat'), lon:+q.get('lon'), elev:q.get('elev')?+q.get('elev'):null};
+  current = {key:'custom', name: nm || 'punto personalizado', short: nm || undefined, region:(q.get('region')||'').slice(0,120),
+             lat:+q.get('lat'), lon:+q.get('lon'), elev:q.get('elev')?+q.get('elev'):null};
+  updateHeader(current);
+  if(!current.region) reverseRegion(current);
   $('elev').value=current.elev??''; elevTouched = current.elev!=null;
   run();
 } else {
