@@ -12,6 +12,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>
   :root{
     --ink:#f3f5f7; --muted:#b7c2cf; --faint:#8a97a6;
@@ -57,6 +59,15 @@
   select{width:auto}
   .btn{border:1px solid var(--line);background:#fff;color:#0d141c;padding:8px 14px;border-radius:999px;cursor:pointer;font:inherit;font-weight:600}
   .stamp{font-size:12.5px;color:var(--faint);margin-top:8px}
+  .results{display:flex;flex-direction:column;gap:5px;margin-top:8px;max-width:560px}
+  .results button{text-align:left;border:1px solid var(--line);background:var(--glass);color:var(--ink);border-radius:12px;padding:8px 12px;font:inherit;cursor:pointer}
+  .results button:hover{border-color:var(--accent)}
+  .results small{display:block;color:var(--muted);font-size:12px}
+  .window.mapwin{padding:0;overflow:hidden;min-height:190px;position:relative;flex:1 1 280px}
+  #map{position:absolute;inset:0;background:#26313d}
+  .maphint{position:absolute;right:8px;top:8px;z-index:500;background:rgba(10,15,22,.75);color:#fff;font-size:11.5px;padding:3px 9px;border-radius:999px;pointer-events:none}
+  .leaflet-popup-content{font:13px/1.4 Inter,system-ui,sans-serif;color:#111}
+  .leaflet-popup-content .btn{margin-top:6px;padding:6px 12px;font-size:13px;background:#0d141c;color:#fff}
 
   /* cards */
   .card{background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:var(--radius);padding:20px;margin:16px 0}
@@ -167,6 +178,9 @@
     .card:has(#byModel){break-before:page}
     .scroll:has(#byModel){display:none!important}
     #hourTabs{display:none!important}
+    .maphint,.leaflet-control-zoom,.leaflet-popup{display:none!important}
+    .window.mapwin{flex:none!important;min-height:0;max-width:100%}
+    .window.mapwin #map{position:relative}
     #hourCard{break-before:page}
     #hourCard .hint + .hsum{margin-bottom:6px}
     .htable{table-layout:fixed;width:100%}
@@ -238,19 +252,21 @@
   <div id="placeBar">
     <div class="controls">
       <div class="seg" id="tabs"></div>
-      <details class="custom">
-        <summary>Otro punto</summary>
+      <details class="custom" id="customBox">
+        <summary>🔎 Otro lugar</summary>
         <div class="row">
-          <input id="coords" type="text" inputmode="text" autocomplete="off" spellcheck="false" style="width:300px;max-width:100%" placeholder="-41.4489, -72.1192  o  41°26'56&quot;S 72°07'09&quot;W">
+          <input id="coords" type="search" enterkeyhint="search" autocomplete="off" spellcheck="false" style="width:340px;max-width:100%" placeholder="Busca un lugar, pega coordenadas o un link de Maps">
           <input id="elev" type="number" step="10" placeholder="Altura m">
-          <button class="btn" id="go">Ver</button>
+          <button class="btn" id="go">Buscar</button>
         </div>
-        <div class="sub" id="coordMsg" style="margin-top:6px">Pega las coordenadas tal como las copias de Google Maps: decimales o grados, minutos y segundos.</div>
+        <div class="sub" id="coordMsg" style="margin-top:6px">Escribe un lugar (<i>Refugio Cochamó</i>, <i>Cerro Trinidad</i>, <i>Puerto Varas</i>), pega coordenadas (<i>-41.4489, -72.1192</i> o <i>41°26'56"S 72°07'09"W</i>) o un link de Google Maps. También puedes tocar el mapa.</div>
+        <div class="results" id="results"></div>
       </details>
     </div>
     <div class="hero-row">
       <div class="window"><div class="k">Próxima ventana buena</div><div class="v" id="winV">—</div><div class="s" id="winS"></div></div>
       <div class="window"><div class="k">Hoy en <span id="placeName"></span></div><div class="v" id="todayV">—</div><div class="s" id="todayS"></div></div>
+      <div class="window mapwin"><div id="map" aria-label="Mapa del punto del pronóstico"></div><div class="maphint">Toca el mapa para elegir otro punto</div></div>
     </div>
     <div class="stamp" id="stamp"></div>
     <div class="export">
@@ -794,7 +810,7 @@ function render(data){
   if(s>=0){
     $('winV').textContent = s===e ? dayLong(rows[s].date) : `${dayLong(rows[s].date)} → ${dayLong(rows[e].date)}`;
     const cl = rows.slice(s,e+1).map(r=>r.climb).filter(x=>x!=null);
-    $('winS').textContent = `${e-s+1} día${e>s?'s':''}` + (cl.length ? ` · escalable en ${Math.round(Math.min(...cl))}–${Math.round(Math.max(...cl))} % de los escenarios` : '');
+    $('winS').textContent = `${e-s+1} día${e>s?'s':''}` + (cl.length ? ` · escalable en ${Math.round(Math.min(...cl))===Math.round(Math.max(...cl)) ? Math.round(cl[0]) : Math.round(Math.min(...cl))+'–'+Math.round(Math.max(...cl))} % de los escenarios` : '');
   } else {
     $('winV').textContent = `Ninguna en ${rows.length} días`;
     $('winS').textContent = 'Ningún día con buena probabilidad de día seco, pared seca y viento moderado.';
@@ -930,6 +946,9 @@ function renderLinks(){
 // ---------- coordinates ----------
 // Accepts "-37.1954, -72.8296" or "37°11'43.3\"S 72°49'46.6\"W" (minutes/seconds optional).
 function parseCoords(text){
+  const url = text.match(/!3d(-?\d+(?:\.\d+)?)!4d(-?\d+(?:\.\d+)?)/) || text.match(/@(-?\d+(?:\.\d+)?),(-?\d+(?:\.\d+)?)/)
+           || text.match(/[?&](?:q|query|ll|destination)=(-?\d+(?:\.\d+)?)(?:,|%2C)\s*(?:\+)?(-?\d+(?:\.\d+)?)/i);
+  if(url){ const la=+url[1], lo=+url[2]; return (Math.abs(la)<=90 && Math.abs(lo)<=180) ? {lat:la,lon:lo} : null; }
   const t = text.trim().replace(/[′’‘`´]/g,"'").replace(/[″“”]|''/g,'"').replace(/º|˚/g,'°');
   const dms = /(\d+(?:[.,]\d+)?)\s*°\s*(?:(\d+(?:[.,]\d+)?)\s*'\s*)?(?:(\d+(?:[.,]\d+)?)\s*"\s*)?([NSEOW])/gi;
   const parts = [...t.matchAll(dms)];
@@ -949,7 +968,7 @@ function parseCoords(text){
     return valid(lat,lon);
   }
   const nums = t.match(/-?\d+(?:\.\d+)?/g);
-  if(nums && nums.length === 2) return valid(parseFloat(nums[0]), parseFloat(nums[1]));
+  if(nums && nums.length === 2 && /^[\s\d.,;:()+\-°NSEOWnseow]*$/.test(t)) return valid(parseFloat(nums[0]), parseFloat(nums[1]));
   return null;
   function valid(lat,lon){ return (Math.abs(lat)<=90 && Math.abs(lon)<=180) ? {lat,lon} : null; }
 }
@@ -1152,15 +1171,130 @@ function updateRangeUI(){
 // ---------- UI ----------
 function setPlace(p){
   current = p;
-  $('coords').value = `${p.lat}, ${p.lon}`; $('elev').value = p.elev ?? '';
+  $('coords').value = ''; $('elev').value = p.elev ?? ''; elevTouched = false;
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.key===p.key));
+  setUrl({lugar:p.key});
   run();
+}
+
+// A searched place, a map tap or pasted coordinates.
+function usePoint({lat, lon, name, elev}){
+  const e = elevTouched && $('elev').value!=='' ? +$('elev').value : (elev ?? null);
+  $('elev').value = e ?? '';
+  current = {key:'custom', name: name || 'punto personalizado', short: name, lat:+(+lat).toFixed(5), lon:+(+lon).toFixed(5), elev:e};
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.remove('on'));
+  $('results').innerHTML = '';
+  setUrl({lat:current.lat, lon:current.lon, elev:current.elev??'', nombre:name||''});
+  run();
+}
+function setUrl(params){
+  try{
+    const u = new URL(location.href); u.search = '';
+    Object.entries(params).forEach(([k,v]) => { if(v!=='' && v!=null) u.searchParams.set(k, v); });
+    history.replaceState(null, '', u);
+  }catch(e){}
+}
+
+// ---------- place search (OpenStreetMap, with Open-Meteo as fallback) ----------
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function geocode(q){
+  try{
+    const u = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=8&extratags=1&accept-language=es'
+            + '&viewbox=-76,-17,-66,-56&q=' + encodeURIComponent(q);
+    const r = await fetch(u); if(!r.ok) throw new Error(r.status);
+    const js = await r.json();
+    return js.map(x => {
+      const parts = (x.display_name||'').split(',').map(s=>s.trim());
+      const ele = x.extratags && parseFloat(x.extratags.ele);
+      const peak = ['peak','volcano','mountain_range','saddle','ridge'].includes(x.type);
+      return {lat:+x.lat, lon:+x.lon, name: x.name || parts[0], detail: parts.slice(1).join(', '),
+              ele: isFinite(ele) ? Math.round(ele) : null, peak};
+    });
+  }catch(err){
+    const r = await fetch('https://geocoding-api.open-meteo.com/v1/search?count=8&language=es&name=' + encodeURIComponent(q));
+    const js = await r.json();
+    return (js.results||[]).map(x => ({lat:x.latitude, lon:x.longitude, name:x.name,
+      detail:[x.admin2,x.admin1,x.country].filter(Boolean).join(', '), ele:x.elevation!=null?Math.round(x.elevation):null, peak:false}));
+  }
+}
+let lastResults = [];
+async function search(){
+  const text = $('coords').value.trim();
+  if(!text) return;
+  const c = parseCoords(text);
+  if(c){
+    $('coordMsg').textContent = `Usando ${c.lat.toFixed(5)}, ${c.lon.toFixed(5)}`;
+    usePoint({lat:c.lat, lon:c.lon, name:'punto personalizado'});
+    return;
+  }
+  if(/goo\.gl|maps\.app/.test(text)){
+    $('coordMsg').innerHTML = '<span class="warn">Los links cortos de Google Maps no traen las coordenadas. Abre el link, mantén presionado el punto y copia los números que aparecen (ej. -41.4489, -72.1192).</span>';
+    return;
+  }
+  $('coordMsg').textContent = 'Buscando…';
+  $('results').innerHTML = '';
+  try{
+    lastResults = await geocode(text);
+  }catch(e){
+    $('coordMsg').innerHTML = '<span class="warn">No se pudo buscar (¿sin conexión?). Prueba con coordenadas.</span>'; return;
+  }
+  if(!lastResults.length){ $('coordMsg').innerHTML = `<span class="warn">No encontré “${esc(text)}”. Prueba con otro nombre o agrega la región (ej. “Cerro Trinidad, Cochamó”).</span>`; return; }
+  $('coordMsg').textContent = lastResults.length===1 ? 'Toca el resultado para ver su pronóstico:' : `${lastResults.length} resultados: elige uno.`;
+  $('results').innerHTML = lastResults.map((r,i) => `<button data-i="${i}"><b>${esc(r.name)}</b>${r.ele!=null&&r.peak?` · ${r.ele.toLocaleString('es-CL')} m`:''}<small>${esc(r.detail)} · ${r.lat.toFixed(4)}, ${r.lon.toFixed(4)}</small></button>`).join('');
+  showResultsOnMap(lastResults);
+}
+
+// ---------- map ----------
+let map, here, resultLayer, elevTouched = false;
+function initMap(){
+  if(map || !window.L) return;
+  map = L.map('map', {scrollWheelZoom:false, zoomControl:true}).setView([current.lat, current.lon], 11);
+  L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
+    maxZoom:16, subdomains:'abc', crossOrigin:true,
+    attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> · <a href="https://opentopomap.org" target="_blank">OpenTopoMap</a>'
+  }).addTo(map);
+  here = L.circleMarker([current.lat, current.lon], {radius:9, color:'#fff', weight:3, fillColor:'#ff4d4d', fillOpacity:1}).addTo(map);
+  resultLayer = L.layerGroup().addTo(map);
+  map.on('click', e => {
+    const ll = e.latlng.wrap();
+    const box = document.createElement('div');
+    box.innerHTML = `<b>${ll.lat.toFixed(4)}, ${ll.lng.toFixed(4)}</b><br><button class="btn">Ver pronóstico aquí</button>`;
+    box.querySelector('button').addEventListener('click', () => { map.closePopup(); usePoint({lat:ll.lat, lon:ll.lng, name:'punto del mapa'}); });
+    L.popup().setLatLng(ll).setContent(box).openOn(map);
+  });
+}
+function updateMap(p){
+  initMap(); if(!map) return;
+  resultLayer.clearLayers();
+  here.setLatLng([p.lat, p.lon]).bindTooltip(esc(p.name) + (p.elev?` · ${p.elev} m`:''), {direction:'top', offset:[0,-8]});
+  const far = map.distance(map.getCenter(), [p.lat, p.lon]) > 15000;
+  map.setView([p.lat, p.lon], far ? 11 : map.getZoom());
+}
+// Printing changes the page width; keep the map at its on-screen size so the loaded tiles still fit.
+window.addEventListener('beforeprint', () => {
+  const m = $('map'); if(!map || !m.offsetWidth) return;
+  m.style.width = Math.min(m.offsetWidth, 520) + 'px'; m.style.height = Math.min(m.offsetHeight, 220) + 'px';
+  map.invalidateSize(); map.setView([current.lat, current.lon], map.getZoom(), {animate:false});
+});
+window.addEventListener('afterprint', () => { const m = $('map'); m.style.width = m.style.height = ''; if(map) map.invalidateSize(); });
+function showResultsOnMap(list){
+  initMap(); if(!map) return;
+  resultLayer.clearLayers();
+  list.forEach((r,i) => L.circleMarker([r.lat, r.lon], {radius:6, color:'#fff', weight:2, fillColor:'#2f8cff', fillOpacity:1})
+    .bindTooltip(esc(r.name)).on('click', () => pickResult(i)).addTo(resultLayer));
+  map.fitBounds(L.latLngBounds(list.map(r=>[r.lat,r.lon])).extend([current.lat,current.lon]).pad(.2), {maxZoom:12});
+}
+function pickResult(i){
+  const r = lastResults[i]; if(!r) return;
+  $('coordMsg').textContent = `${r.name} · ${r.lat.toFixed(5)}, ${r.lon.toFixed(5)}`;
+  usePoint({lat:r.lat, lon:r.lon, name:r.name, elev: r.peak ? r.ele : null});
 }
 
 async function run(){
   if(view==='history') runHistory();
-  const key = 'pronostico3_'+current.key+'_'+DAYS;
+  const key = 'pronostico3_'+current.key+(current.key==='custom'?'_'+current.lat+'_'+current.lon+'_'+(current.elev??''):'')+'_'+DAYS;
   updateRangeUI();
+  updateMap(current);
   $('days').innerHTML = '<div class="loading">Cargando modelos…</div>';
   try{
     const data = await load(current);
@@ -1176,15 +1310,10 @@ async function run(){
 
 $('tabs').innerHTML = PLACES.map(p => `<button data-key="${p.key}">${p.short}</button>`).join('');
 $('tabs').addEventListener('click', e => { const k = e.target.dataset.key; if(k) setPlace(PLACES.find(p=>p.key===k)); });
-$('coords').addEventListener('keydown', e => { if(e.key==='Enter') $('go').click(); });
-$('go').addEventListener('click', () => {
-  const c = parseCoords($('coords').value);
-  if(!c){ $('coordMsg').innerHTML = '<span class="warn">No entendí las coordenadas. Ejemplos: <b>-37.1954, -72.8296</b> o <b>37°11\'43.3"S 72°49\'46.6"W</b></span>'; return; }
-  $('coordMsg').textContent = `Usando ${c.lat.toFixed(5)}, ${c.lon.toFixed(5)}`;
-  current = {key:'custom', name:'punto personalizado', lat:+c.lat.toFixed(5), lon:+c.lon.toFixed(5), elev: $('elev').value===''?null:+$('elev').value};
-  document.querySelectorAll('#tabs button').forEach(b => b.classList.remove('on'));
-  run();
-});
+$('coords').addEventListener('keydown', e => { if(e.key==='Enter'){ e.preventDefault(); search(); } });
+$('go').addEventListener('click', search);
+$('elev').addEventListener('input', () => { elevTouched = true; });
+$('results').addEventListener('click', e => { const b = e.target.closest('button'); if(b) pickResult(+b.dataset.i); });
 $('views').addEventListener('click', e => {
   const v = e.target.dataset.view; if(!v) return;
   document.querySelectorAll('#views button').forEach(b => b.classList.toggle('on', b.dataset.view===v));
@@ -1194,6 +1323,7 @@ $('views').addEventListener('click', e => {
   $('view-history').hidden = v!=='history';
   $('placeBar').hidden = v==='models';
   if(v==='forecast') Object.values(charts).forEach(c => c && c.resize());
+  if(map && v!=='models') setTimeout(() => map.invalidateSize(), 0);
   if(v==='history') runHistory();
 });
 $('range').addEventListener('click', e => {
@@ -1250,8 +1380,9 @@ setBackground(savedBg);
 
 const q = new URLSearchParams(location.search);
 if(q.get('lat') && q.get('lon')){
-  current = {key:'custom', name:'punto personalizado', lat:+q.get('lat'), lon:+q.get('lon'), elev:q.get('elev')?+q.get('elev'):null};
-  $('coords').value=`${current.lat}, ${current.lon}`; $('elev').value=current.elev??'';
+  const nm = (q.get('nombre')||'').slice(0,80);
+  current = {key:'custom', name: nm || 'punto personalizado', short: nm || undefined, lat:+q.get('lat'), lon:+q.get('lon'), elev:q.get('elev')?+q.get('elev'):null};
+  $('elev').value=current.elev??''; elevTouched = current.elev!=null;
   run();
 } else {
   setPlace(PLACES.find(p=>p.key===q.get('lugar')) || PLACES[2]);
