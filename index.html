@@ -58,6 +58,12 @@
   input,select{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:10px;background:rgba(0,0,0,.35);color:var(--ink);width:120px}
   select{width:auto}
   .btn{border:1px solid var(--line);background:#fff;color:#0d141c;padding:8px 14px;border-radius:999px;cursor:pointer;font:inherit;font-weight:600}
+  .picker{display:grid;grid-template-columns:auto 1fr;gap:10px 14px;align-items:center;margin:18px 0 4px}
+  .picker .k{font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);font-weight:600}
+  .picker .seg{justify-self:start;border-radius:22px}
+  .sector{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;margin:10px 0 0;font-size:13.5px;color:var(--muted)}
+  .sector b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+  @media (max-width:560px){.picker{grid-template-columns:1fr;gap:5px}.picker .seg{margin-bottom:6px}}
   .stamp{font-size:12.5px;color:var(--faint);margin-top:8px}
   .results{display:flex;flex-direction:column;gap:5px;margin-top:8px;max-width:560px}
   .results button{text-align:left;border:1px solid var(--line);background:var(--glass);color:var(--ink);border-radius:12px;padding:8px 12px;font:inherit;cursor:pointer}
@@ -158,7 +164,7 @@
     .wrap{max-width:none;padding:0}
     header{padding:0 0 6px}
     h1{font-size:24px;text-shadow:none;margin:2px 0}
-    .lede,#views,.controls,.export,#range,.bgpick,#bgcredit,.links,iframe,#view-models,.window .s{display:none!important}
+    .lede,#views,.controls,.picker,.sector,.export,#range,.bgpick,#bgcredit,.links,iframe,#view-models,.window .s{display:none!important}
     .card:has(#windy),.card:has(#links),.card:has(#bgpick){display:none!important}
     .printonly{display:block;font-size:12px;color:#333;margin:0 0 6px}
     .card,.window,.day{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:#fff!important;border-color:#ccc!important;box-shadow:none}
@@ -250,8 +256,13 @@
   </div>
 
   <div id="placeBar">
+    <div class="picker">
+      <span class="k">Región</span><div class="seg" id="regions"></div>
+      <span class="k">Sector</span><div class="seg" id="sectors"></div>
+      <span class="k" id="pointsK">Punto</span><div class="seg" id="tabs"></div>
+    </div>
+    <div class="sector" id="sectorInfo"></div>
     <div class="controls">
-      <div class="seg" id="tabs"></div>
       <details class="custom" id="customBox">
         <summary>🔎 Otro lugar</summary>
         <div class="row">
@@ -328,9 +339,11 @@
     <ul>
       <li><b>Escalable:</b> promedio, entre los cuatro sistemas, del % de escenarios en que ese día no llueve (&lt;1 mm) <i>y</i> la pared amanece seca. Se calcula escenario por escenario, así que ya incluye que haya que esperar a que la pared se seque.</li>
       <li><b>Pared al alba:</b> agua estimada en la roca al empezar el día (mediana de los escenarios). Cada día la lluvia suma milímetros (hasta un tope de 15, cuando la roca se satura) y el secado resta el doble de la evapotranspiración de referencia (ET0), que combina sol, viento, temperatura y humedad. <b>Seca</b> ≤3 mm, <b>húmeda</b> 3–8 mm, <b>mojada</b> &gt;8 mm. Como referencia: 10 mm de lluvia suelen requerir un día de secado; un temporal, dos o tres. Es una estimación: chorreras y grietas pueden seguir mojadas más tiempo.</li>
+      <li><b>Nota (parámetros por afinar):</b> el criterio solo mira la pared <i>al amanecer</i>, con la misma velocidad de secado para cualquier roca y orientación. Por eso un día soleado que sigue a uno o dos días de lluvia fuerte puede salir Dudoso o Malo aunque la pared se seque a media mañana (p. ej. conglomerado al sol). Los valores (tope 15 mm, secado 2×ET0, seca ≤3 mm) son una primera aproximación y probablemente hay que ajustarlos por sector.</li>
       <li><b>Viento 2.000 m:</b> viento máximo entre las 8 y las 19 h a 800 hPa (~1.900–2.000 m, altura de la cumbre), mediana de los modelos. Para ECMWF y JMA se interpola entre 850 y 700 hPa. Desde 45 km/h el día baja a Dudosa; desde 65 km/h, a Mala.</li>
       <li><b>Prob. lluvia:</b> promedio, entre los cuatro sistemas, del % de escenarios con ≥1 mm ese día.</li>
       <li><b>Lluvia mm:</b> mediana de los modelos deterministas y, entre paréntesis, el menor y el mayor valor. Un rango amplio indica que los modelos no se ponen de acuerdo.</li>
+      <li><b>Sectores bajos o costeros</b> (Villa Peluca, Coliumo, Punta de Parra, Chome, Loncoyén): el día se evalúa con las ráfagas a 10 m, con los mismos límites de 45 y 65 km/h, en vez del viento a 2.000 m.</li>
       <li><b>Ráfagas:</b> máximo diario a 10 m; en rojo desde 60 km/h. En la arista y la cumbre puede ser bastante más.</li>
       <li><b>Isoterma 0 °C:</b> altura máxima entre las 10 y las 18 h. Si queda bajo la cumbre, esperen nieve dura o hielo en el nevero; si llueve con isoterma alta, la nieve se ablanda.</li>
       <li><b>Sol h:</b> horas de sol directo; con más sol y viento la pared seca antes.</li>
@@ -372,7 +385,7 @@
     <p class="hint">La franja de color resume las condiciones para escalar. La barra verde muestra la probabilidad de que el día sea escalable.</p>
     <div class="days" id="days"><div class="loading">Cargando modelos…</div></div>
     <div class="legend">
-      <span><i class="dot" style="background:var(--good)"></i><b>Buena</b>: ≥60 % de escenarios escalables y viento a 2.000 m &lt;45 km/h</span>
+      <span><i class="dot" style="background:var(--good)"></i><b>Buena</b>: ≥60 % de escenarios escalables y <span id="windCrit">viento a 2.000 m</span> &lt;45 km/h</span>
       <span><i class="dot" style="background:var(--mid)"></i><b>Dudosa</b>: 30–60 % escalables, o viento 45–65 km/h</span>
       <span><i class="dot" style="background:var(--bad)"></i><b>Mala</b>: &lt;30 % escalables, mediana ≥5 mm o viento ≥65 km/h</span>
     </div>
@@ -442,12 +455,46 @@
 
 <script>
 
-const PLACES = [
-  {key:'pueblo', short:'Pueblo', name:'Pueblo Cochamó', lat:-41.4923, lon:-72.3084, elev:null},
-  {key:'valle', short:'Valle', name:'el valle', lat:-41.42, lon:-72.1347, elev:null},
-  {key:'base', short:'Base El Monstruo', name:'la base de El Monstruo', lat:-41.4489, lon:-72.1192, elev:null},
-  {key:'cumbre', short:'Cumbre (~1.900 m)', name:'la cumbre (~1.900 m)', lat:-41.4489, lon:-72.1192, elev:1900},
+// Climbing sectors by region. To add one, copy a line inside its region:
+//   lat/lon: point used for the forecast · elev: altitude in m (null = the terrain model decides)
+//   low: true for low or coastal crags, where the wind that matters is the gusts at 10 m, not the wind at 2,000 m
+//   points: several forecast points inside the same sector (optional)
+// Coordinates outside Cochamó are reference points from OpenStreetMap, not the exact base of the routes.
+const REGIONS = [
+  {key:'nuble', name:'Ñuble', full:'Región de Ñuble', sectors:[
+    {key:'las-trancas', short:'Las Trancas', name:'Las Trancas', zone:'Pinto', lat:-36.9147, lon:-71.4956, elev:null, info:'Deportiva · valle cordillerano', ref:'caserío de Las Trancas'},
+  ]},
+  {key:'biobio', name:'Biobío', full:'Región del Biobío', sectors:[
+    {key:'villa-peluca', short:'Villa Peluca', name:'Villa Peluca', zone:'Antuco', lat:-37.3361, lon:-71.6169, elev:null, low:true, info:'Deportiva · conglomerado volcánico', ref:'caserío de Villa Peluca'},
+    {key:'coliumo', short:'Coliumo', name:'Coliumo', zone:'Tomé', lat:-36.5235, lon:-72.9606, elev:null, low:true, info:'Deportiva y tradicional · costa', ref:'Virgen de Coliumo'},
+    {key:'punta-de-parra', short:'Punta de Parra', name:'Punta de Parra', zone:'Tomé', lat:-36.6719, lon:-72.9833, elev:null, low:true, info:'Deportiva · costa', ref:'la punta'},
+    {key:'chome', short:'Chome', name:'Chome', zone:'Hualpén', lat:-36.7734, lon:-73.2106, elev:null, low:true, info:'Boulder · costa', ref:'caleta Chome'},
+    {key:'pirquinco', short:'Cerro Pirquinco', name:'Cerro Pirquinco', zone:'Alto Biobío', lat:-37.7763, lon:-71.6129, elev:null, info:'Tradicional · montaña', ref:'laguna Pirquinco, al pie del cerro'},
+  ]},
+  {key:'araucania', name:'Araucanía', full:'Región de La Araucanía', sectors:[
+    {key:'truful-truful', short:'Truful Truful', name:'Truful Truful', zone:'Melipeuco', lat:-38.7760, lon:-71.6328, elev:null, info:'Deportiva · sector nuevo (equipado desde 2020)', ref:'sendero Truful Truful'},
+  ]},
+  {key:'los-rios', name:'Los Ríos', full:'Región de Los Ríos', sectors:[
+    {key:'llifen', short:'Llifén', name:'Llifén', zone:'Futrono', lat:-40.1869, lon:-72.2435, elev:null, info:'Deportiva y tradicional · basalto y granito', ref:'cerro Huequecura'},
+    {key:'loncoyen', short:'Loncoyén', name:'Loncoyén', zone:'Niebla, Valdivia', lat:-39.8201, lon:-73.4050, elev:null, low:true, info:'Deportiva y boulder · costa', ref:'roca Loncoyén, ruta T-350'},
+  ]},
+  {key:'los-lagos', name:'Los Lagos', full:'Región de Los Lagos', sectors:[
+    {key:'cochamo', short:'Cochamó', name:'Cochamó', zone:'Valle Cochamó', info:'Big wall y tradicional · granito', main:'base', points:[
+      {key:'pueblo', short:'Pueblo', name:'Pueblo Cochamó', lat:-41.4923, lon:-72.3084, elev:null},
+      {key:'valle', short:'Valle', name:'el valle', lat:-41.42, lon:-72.1347, elev:null},
+      {key:'base', short:'Base El Monstruo', name:'la base de El Monstruo', lat:-41.4489, lon:-72.1192, elev:null},
+      {key:'cumbre', short:'Cumbre (~1.900 m)', name:'la cumbre (~1.900 m)', lat:-41.4489, lon:-72.1192, elev:1900},
+    ]},
+    {key:'nilque', short:'Ñilque', name:'Ñilque', zone:'Puyehue', lat:-40.7240, lon:-72.4333, elev:null, info:'Deportiva · revisar el estado de los pernos', ref:'caserío de Ñilque'},
+    {key:'petrohue', short:'Petrohué', name:'Petrohué', zone:'Puerto Varas', lat:-41.1383, lon:-72.4013, elev:null, info:'Deportiva · sector pequeño', ref:'caserío de Petrohué'},
+    {key:'correntoso', short:'Correntoso', name:'Correntoso', zone:'Puerto Montt', lat:-41.4531, lon:-72.6588, elev:null, info:'Deportiva · vías de todos los grados', ref:'caserío de Correntoso'},
+  ]},
 ];
+// Flat list of forecast points, each one knowing its sector and region.
+const PLACES = REGIONS.flatMap(g => g.sectors.flatMap(c => (c.points || [c]).map(p => ({...p, sector:c.key, regionKey:g.key}))));
+const regionOf = p => REGIONS.find(g => g.key === p.regionKey);
+const sectorOf = p => regionOf(p)?.sectors.find(c => c.key === p.sector);
+const mainPlace = c => PLACES.find(p => p.key === (c.main || c.key));
 const MODELS = [
   {id:'ecmwf_ifs025',        name:'ECMWF IFS',    color:'#2563eb'},
   {id:'ecmwf_aifs025_single',name:'ECMWF AIFS',   color:'#7c3aed'},
@@ -477,6 +524,9 @@ const H_FROM = 7, H_TO = 20;              // daylight hours considered for climb
 // Wall model: a "water bucket" in mm. Rain fills it (up to CAP, the rock saturates),
 // and each day it dries DRY_K × reference evapotranspiration (ET0 combines sun, wind, heat and dry air).
 // A day is climbable when it rains < DRY_MM that day and the wall starts the day with ≤ WALL_OK mm.
+// TODO: tune these. They are a first guess, shared by every rock type and aspect. Only the wall at
+// dawn counts, so a sunny day right after heavy rain can come out bad even if it dries by mid-morning
+// (seen in Villa Peluca, 26 Dec 2026). Possible fixes: judge the wall mid-morning, or a drying factor per sector.
 const PAST = 3;            // days of past rain used to start the wall state
 const DRY_MM = 1;          // daily rain below this counts as a dry day
 const WALL_CAP = 15, DRY_K = 2, WALL_OK = 3, WALL_WET = 8;
@@ -484,7 +534,8 @@ const ET0_DEFAULT = 2.5;   // mm/day, when no model gives ET0 (e.g. after day 16
 const CLIMB_GOOD = 60, CLIMB_MID = 30;   // % of ensemble scenarios that are climbable
 const WIND_MID = 45, WIND_BAD = 65;      // km/h at ~2,000 m (800 hPa), max between 8 and 19 h
 
-let current = PLACES[2];
+const DEFAULT_PLACE = PLACES.find(p => p.key==='base');
+let current = DEFAULT_PLACE;
 let charts = {};
 
 // ---------- helpers ----------
@@ -634,6 +685,11 @@ async function load(p){
 }
 
 // ---------- analysis ----------
+// Low or coastal crags are judged by the gusts at 10 m; the rest by the wind at ~2,000 m.
+const windName = p => p.low ? 'Ráfagas 10 m' : 'Viento 2.000 m';
+const windOf = (p, r) => p.low ? r.gust : r.w800;
+const windClass = v => (v??0)>=WIND_BAD ? 'warn' : (v??0)>=WIND_MID ? 'wet' : '';
+const windBg = v => (v??0)>=WIND_BAD ? 'background:rgba(255,107,107,.45)' : (v??0)>=WIND_MID ? 'background:rgba(242,184,75,.4)' : '';
 function analyse(data){
   const {dates, models, ensembles} = data;
   const ok = models.filter(m=>m.ok);
@@ -669,9 +725,10 @@ function analyse(data){
       why.push(`prob. de lluvia ${Math.round(p)} %`);
     }
     if(s!=='n' && s!=='b' && (d.pMed ?? 0) >= 5){ s = 'b'; why.push(`los modelos dan ${fmt(d.pMed,1)} mm (mediana)`); }
-    if(s!=='n' && d.w800!=null){
-      if(d.w800 >= WIND_BAD){ s = 'b'; why.push(`viento ${fmt(d.w800)} km/h a ~2.000 m`); }
-      else if(d.w800 >= WIND_MID){ if(s==='g') s = 'm'; why.push(`viento ${fmt(d.w800)} km/h a ~2.000 m`); }
+    const w = windOf(data.place, d), wTxt = data.place.low ? `ráfagas de ${fmt(w)} km/h` : `viento ${fmt(w)} km/h a ~2.000 m`;
+    if(s!=='n' && w!=null){
+      if(w >= WIND_BAD){ s = 'b'; why.push(wTxt); }
+      else if(w >= WIND_MID){ if(s==='g') s = 'm'; why.push(wTxt); }
     }
     return {...d, status:s, why};
   });
@@ -692,7 +749,8 @@ function hourRows(data){
       w800:med('w800',i), gust:med('gust',i), temp:med('temp',i), cloud:med('cloud',i), fz:med('fz',i)};
     r.rain = (r.prob ?? 0) >= H_RAIN_PROB || (r.mm ?? 0) >= H_RAIN_MM;
     r.dry = r.prob!=null ? (r.prob < H_DRY_PROB && (r.mm ?? 0) < H_DRY_MM) : (r.mm!=null && r.mm < H_DRY_MM);
-    r.windy = (r.w800 ?? 0) >= WIND_MID;
+    r.wind = windOf(data.place, r);   // the wind that counts in this sector
+    r.windy = (r.wind ?? 0) >= WIND_MID;
     r.good = r.h >= H_FROM && r.h <= H_TO && r.dry && !r.windy;
     return r;
   });
@@ -712,7 +770,7 @@ function daySummary(hr, date){
   const best = [...good].sort((x,y) => (y[1]-y[0]) - (x[1]-x[0]))[0] || null;
   const rain = hourRanges(d.filter(r => r.rain).map(r => r.h));
   const windy = hourRanges(d.filter(r => r.windy && r.h >= H_FROM && r.h <= H_TO).map(r => r.h));
-  const wmax = d.filter(r => r.w800!=null).sort((x,y) => y.w800 - x.w800)[0];
+  const wmax = d.filter(r => r.wind!=null).sort((x,y) => y.wind - x.wind)[0];
   const mm = d.reduce((s,r) => s + (r.mm ?? 0), 0);
   return {best, good, rain, windy, wmax, mm};
 }
@@ -732,15 +790,15 @@ function renderHourly(data){
     <span>Día</span><b style="text-transform:capitalize">${dayLong(date)}</b>
     <span>Mejor horario</span><b class="${s.best?'ok':''}">${s.best ? `${s.best[0]}–${s.best[1]+1} h` + (s.good.length>1 ? ` <span class="muted" style="font-weight:400">(también ${fmtRanges(s.good.filter(g => g!==s.best))})</span>` : '') : 'Sin horas secas con viento moderado entre 7 y 20 h'}</b>
     <span>Lluvia probable</span><b class="${s.rain.length?'rain':''}">${s.rain.length ? fmtRanges(s.rain) : 'Ninguna hora'} <span class="muted" style="font-weight:400">· ${fmt(s.mm,1)} mm en el día</span></b>
-    <span>Viento fuerte a 2.000 m</span><b class="${s.windy.length?'windy':''}">${s.windy.length ? fmtRanges(s.windy) : 'No'}${s.wmax ? ` <span class="muted" style="font-weight:400">· máx ${fmt(s.wmax.w800)} km/h a las ${s.wmax.h} h</span>` : ''}</b>`;
+    <span>${data.place.low ? 'Ráfagas fuertes' : 'Viento fuerte a 2.000 m'}</span><b class="${s.windy.length?'windy':''}">${s.windy.length ? fmtRanges(s.windy) : 'No'}${s.wmax ? ` <span class="muted" style="font-weight:400">· máx ${fmt(s.wmax.wind)} km/h a las ${s.wmax.h} h</span>` : ''}</b>`;
 
   // table: hours as columns
   const cell = (r, v, style='') => `<td class="${r.h<H_FROM||r.h>H_TO?'night':''}${r.good?' okh':''}" style="${style}">${v}</td>`;
   const rowsDef = [
     ['Lluvia mm', r => cell(r, r.mm==null?'—':(r.mm<0.05?'0':fmt(r.mm,1)), r.mm ? `background:rgba(79,140,255,${Math.min(r.mm/3,1)*0.7})` : '')],
     ['Prob. lluvia', r => cell(r, r.prob==null?'—':Math.round(r.prob)+'%', r.prob!=null ? `background:rgba(79,140,255,${r.prob/100*0.45})` : '')],
-    ['Viento 2.000 m', r => cell(r, fmt(r.w800), (r.w800??0)>=WIND_BAD ? 'background:rgba(255,107,107,.45)' : (r.w800??0)>=WIND_MID ? 'background:rgba(242,184,75,.4)' : '')],
-    ['Ráfagas 10 m', r => cell(r, fmt(r.gust), (r.gust??0)>=60 ? 'color:var(--bad)' : '')],
+    ['Viento 2.000 m', r => cell(r, fmt(r.w800), data.place.low ? '' : windBg(r.w800))],
+    ['Ráfagas 10 m', r => cell(r, fmt(r.gust), data.place.low ? windBg(r.gust) : (r.gust??0)>=60 ? 'color:var(--bad)' : '')],
     ['Temp. °C', r => cell(r, fmt(r.temp))],
     ['Nubes %', r => cell(r, fmt(r.cloud), r.cloud!=null ? `background:rgba(200,210,220,${r.cloud/100*0.25})` : '')],
     ['Isoterma 0° m', r => cell(r, r.fz==null ? '—' : fmt(r.fz/100)+'00')],
@@ -802,6 +860,7 @@ function render(data){
   lastData = data; lastRows = rows;
   const p = data.place;
   $('placeName').textContent = p.name;
+  $('windCrit').textContent = p.low ? 'ráfagas a 10 m' : 'viento a 2.000 m';
   $('stamp').textContent = `${p.lat}, ${p.lon}${p.elev?` · ${p.elev} m`:''} · actualizado ${new Date(data.at).toLocaleString('es-CL')}`;
 
   // best window: first run of consecutive "g"
@@ -817,7 +876,7 @@ function render(data){
   }
   const t0 = rows[0];
   $('todayV').innerHTML = `${fmt(t0.tmax)}° / ${fmt(t0.tmin)}° · <span style="color:${COLOR[t0.status]}">${LABEL[t0.status]}</span>`;
-  $('todayS').textContent = `Escalable ${t0.climb==null?'—':Math.round(t0.climb)+' %'} · pared ${wallLabel(t0.wall).toLowerCase()} · lluvia ${fmt(t0.pMed,1)} mm · viento 2.000 m ${fmt(t0.w800)} km/h`;
+  $('todayS').textContent = `Escalable ${t0.climb==null?'—':Math.round(t0.climb)+' %'} · pared ${wallLabel(t0.wall).toLowerCase()} · lluvia ${fmt(t0.pMed,1)} mm · ${windName(p).toLowerCase()} ${fmt(windOf(p, t0))} km/h`;
 
   // day cards (the first HOUR_DAYS also say at what time it is dry, and open the hour-by-hour detail)
   const hr = hourRows(data);
@@ -841,8 +900,8 @@ function render(data){
         <span>Prob. lluvia</span><b>${r.prob==null?'—':Math.round(r.prob)+' %'}</b>
         ${r.nModels===0 ? `<span>Fuente</span><b>GEFS</b>` : `<span>Lluvia</span><b>${fmt(r.pMed,1)} mm</b>
         <span>Rango</span><b>${fmt(r.pMin,1)}–${fmt(r.pMax,1)}</b>
-        <span>Viento 2.000 m</span><b class="${(r.w800??0)>=WIND_BAD?'warn':(r.w800??0)>=WIND_MID?'wet':''}">${fmt(r.w800)} km/h</b>
-        <span>Ráfagas 10 m</span><b class="${(r.gust??0)>=60?'warn':''}">${fmt(r.gust)} km/h</b>
+        <span>Viento 2.000 m</span><b class="${p.low?'':windClass(r.w800)}">${fmt(r.w800)} km/h</b>
+        <span>Ráfagas 10 m</span><b class="${p.low?windClass(r.gust):(r.gust??0)>=60?'warn':''}">${fmt(r.gust)} km/h</b>
         <span>Isoterma 0°</span><b>${r.fz==null?'—':fmt(r.fz)+' m'}</b>
         <span>Sol</span><b>${fmt(r.sun,1)} h</b>`}
       </div>
@@ -870,14 +929,14 @@ function render(data){
 
   // print-only table: one row per day, one column per model (fits an A4 page)
   const okM = data.models.filter(m=>m.ok), okE = data.ensembles.filter(e=>e.ok);
-  let pt = `<thead><tr><th rowspan="2">Día</th><th rowspan="2">Escalada</th><th rowspan="2">Escala­ble</th><th rowspan="2">Pared</th><th rowspan="2">Viento 2.000 m</th>`
+  let pt = `<thead><tr><th rowspan="2">Día</th><th rowspan="2">Escalada</th><th rowspan="2">Escala­ble</th><th rowspan="2">Pared</th><th rowspan="2">${windName(p)}</th>`
     + (okM.length ? `<th class="grp" colspan="${okM.length}">Lluvia por modelo (mm/día)</th>` : '')
     + (okE.length ? `<th class="grp" colspan="${okE.length}">Prob. de lluvia ≥1 mm</th>` : '') + '</tr><tr>'
     + okM.map(m=>`<th><i class="dot" style="background:${m.color};margin-right:3px"></i>${m.name.replace('ECMWF ','')}</th>`).join('')
     + okE.map(e=>`<th>${e.name}</th>`).join('') + '</tr></thead><tbody>';
   rows.forEach((r,i) => {
     pt += `<tr class="${i>=10?'far':''}"><td>${dayLabel(r.date)}</td><td class="st" style="background:${COLOR_PRINT[r.status]}">${LABEL[r.status]}</td>`
-      + `<td>${r.climb==null?'—':Math.round(r.climb)+' %'}</td><td>${wallLabel(r.wall)}</td><td style="${(r.w800??0)>=WIND_BAD?'color:#c62828;font-weight:700':''}">${fmt(r.w800)}</td>`;
+      + `<td>${r.climb==null?'—':Math.round(r.climb)+' %'}</td><td>${wallLabel(r.wall)}</td><td style="${(windOf(p, r)??0)>=WIND_BAD?'color:#c62828;font-weight:700':''}">${fmt(windOf(p, r))}</td>`;
     pt += okM.map(m => { const v = m.precip[i]; return `<td style="${v==null?'':`background:rgba(79,140,255,${Math.min(v/20,1)*0.7})`}">${fmt(v,1)}</td>`; }).join('');
     pt += okE.map(e => { const v = e.prob[i]; return `<td class="ens">${v==null?'—':Math.round(v)+' %'}</td>`; }).join('');
     pt += '</tr>';
@@ -936,7 +995,7 @@ function renderLinks(){
     ['Meteoblue multimodelo', 'Compara ~20 modelos', `https://www.meteoblue.com/es/tiempo/pronostico/multimodel/${ns}`],
     ['Yr (MET Noruega)', 'Pronóstico ECMWF por horas', `https://www.yr.no/es/tiempo/tabla-diaria/${p.lat},${p.lon}`],
     ['Ventusky', 'Mapas de lluvia y viento', `https://www.ventusky.com/?p=${p.lat};${p.lon};9&l=rain-3h`],
-    ['Meteored', 'Portal popular en Chile (buscar Cochamó)', 'https://www.meteored.cl/'],
+    ['Meteored', 'Portal popular en Chile (buscar la localidad)', 'https://www.meteored.cl/'],
     ['Mountain-Forecast', 'Pronóstico por altura (buscar cerro cercano)', 'https://www.mountain-forecast.com/'],
     ['Meteochile (DMC)', 'Avisos y alertas oficiales', 'https://www.meteochile.gob.cl/'],
   ];
@@ -979,7 +1038,7 @@ const num = (x,d=1) => x==null ? '' : x.toFixed(d).replace('.', ',');
 function fileBase(){
   const p = lastData.place, d = new Date(lastData.at);
   const slug = (p.short || p.name).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'');
-  return `pronostico-${p.key==='custom'?'':'cochamo-'}${slug}-${d.toISOString().slice(0,10)}`;
+  return `pronostico-${p.sector==='cochamo'?'cochamo-':''}${slug}-${d.toISOString().slice(0,10)}`;
 }
 function download(name, text, type){
   const blob = new Blob(['﻿'+text], {type});
@@ -999,7 +1058,7 @@ function summaryText(){
   rows.forEach((r,i) => {
     const far = i>=10 ? ' ⚠' : '';
     const parts = [`${dayLabel(r.date)}${far}: ${statusTxt[r.status]}`, `escalable ${r.climb==null?'—':Math.round(r.climb)+'%'}`, `pared ${wallLabel(r.wall).toLowerCase()}`, `prob. lluvia ${r.prob==null?'—':Math.round(r.prob)+'%'}`];
-    if(r.nModels) parts.push(`${fmt(r.pMed,1)} mm`, `${fmt(r.tmax)}°/${fmt(r.tmin)}°`, `viento 2.000 m ${fmt(r.w800)} km/h`);
+    if(r.nModels) parts.push(`${fmt(r.pMed,1)} mm`, `${fmt(r.tmax)}°/${fmt(r.tmin)}°`, `${windName(p).toLowerCase()} ${fmt(windOf(p, r))} km/h`);
     lines.push(parts.join(' · '));
   });
   if(rows.length > 10) lines.push('', '⚠ Desde el día 11 el pronóstico es solo una tendencia, poco preciso.');
@@ -1105,7 +1164,7 @@ async function runHistory(){
     try{ h = JSON.parse(localStorage.getItem(key)).h; }catch(e){}
     if(!h){ $('hStats').innerHTML = `<div class="loading warn">No se pudo cargar el historial: ${err.message}</div>`; return; }
   }
-  renderHistory(h);
+  if(p === current) renderHistory(h);
 }
 function findWindows(h){
   const w = []; let s = -1;
@@ -1172,6 +1231,13 @@ function updateRangeUI(){
 // Header, tab title and region follow the chosen place; the Cochamó presets keep the original text.
 const HEADER0 = {eyebrow:'Valle Cochamó · Los Lagos, Chile', title:'Pronóstico para El Monstruo', doc:'Pronóstico Cochamó – El Monstruo'};
 function updateHeader(p){
+  updatePicker(p);
+  if(p.key!=='custom' && p.sector!=='cochamo'){
+    $('eyebrow').textContent = `${p.zone} · ${regionOf(p).name}, Chile`;
+    $('title').textContent = `Pronóstico para ${p.name}`;
+    document.title = `Pronóstico ${p.name} – ${regionOf(p).name}`;
+    return;
+  }
   const custom = p.key==='custom';
   const nm = custom ? (p.short && !/^punto /.test(p.name) ? p.short : 'el punto elegido') : null;
   $('eyebrow').textContent = custom ? (p.region || `${Math.abs(p.lat).toFixed(3)}° ${p.lat<0?'S':'N'} · ${Math.abs(p.lon).toFixed(3)}° ${p.lon<0?'O':'E'}`) : HEADER0.eyebrow;
@@ -1198,10 +1264,25 @@ async function reverseRegion(p){
   }catch(e){}
 }
 
+// Region → sector → point buttons, and the coordinates of the chosen point.
+let regionKey = DEFAULT_PLACE.regionKey;
+const segButtons = (list, on) => list.map(x => `<button data-key="${x.key}" class="${x.key===on?'on':''}" aria-pressed="${x.key===on}">${x.short || x.name}</button>`).join('');
+function updatePicker(p){
+  if(p.regionKey) regionKey = p.regionKey;
+  const g = REGIONS.find(x => x.key===regionKey), c = sectorOf(p);
+  $('regions').innerHTML = segButtons(REGIONS, p.regionKey);
+  $('sectors').innerHTML = segButtons(g.sectors, p.sector);
+  $('tabs').innerHTML = c?.points ? segButtons(c.points, p.key) : '';
+  $('tabs').hidden = $('pointsK').hidden = !c?.points;
+  const at = `${p.lat}, ${p.lon}`;
+  $('sectorInfo').innerHTML = `<span>Lat <b>${p.lat}</b></span><span>Lon <b>${p.lon}</b></span>`
+    + (c ? `<span>${c.info}</span>` : '') + (p.ref ? `<span>Punto de referencia: ${p.ref}</span>` : '')
+    + `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(at)}" target="_blank" rel="noopener">Google Maps</a>`;
+}
+
 function setPlace(p){
   current = p; updateHeader(p);
   $('coords').value = ''; $('elev').value = p.elev ?? ''; elevTouched = false;
-  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.key===p.key));
   setUrl({lugar:p.key});
   run();
 }
@@ -1213,7 +1294,6 @@ function usePoint({lat, lon, name, elev, region}){
   const named = name && !/^punto /.test(name);
   current = {key:'custom', name: name || 'punto personalizado', short: named ? name : undefined, region: region || '',
              lat:+(+lat).toFixed(5), lon:+(+lon).toFixed(5), elev:e};
-  document.querySelectorAll('#tabs button').forEach(b => b.classList.remove('on'));
   $('results').innerHTML = '';
   setUrl({lat:current.lat, lon:current.lon, elev:current.elev??'', nombre:current.short||'', region:current.region});
   updateHeader(current);
@@ -1325,7 +1405,9 @@ function pickResult(i){
   usePoint({lat:r.lat, lon:r.lon, name:r.name, elev: r.peak ? r.ele : null, region:r.region});
 }
 
+let runId = 0;
 async function run(){
+  const id = ++runId;
   if(view==='history') runHistory();
   const key = 'pronostico3_'+current.key+(current.key==='custom'?'_'+current.lat+'_'+current.lon+'_'+(current.elev??''):'')+'_'+DAYS;
   updateRangeUI();
@@ -1334,8 +1416,10 @@ async function run(){
   try{
     const data = await load(current);
     try{ localStorage.setItem(key, JSON.stringify(data)); }catch(e){}
+    if(id !== runId) return;   // another place was chosen meanwhile
     render(data);
   }catch(err){
+    if(id !== runId) return;
     let cached = null;
     try{ cached = JSON.parse(localStorage.getItem(key)); }catch(e){}
     if(cached){ render(cached); $('stamp').textContent += ' · SIN CONEXIÓN: datos guardados'; }
@@ -1343,7 +1427,8 @@ async function run(){
   }
 }
 
-$('tabs').innerHTML = PLACES.map(p => `<button data-key="${p.key}">${p.short}</button>`).join('');
+$('regions').addEventListener('click', e => { const k = e.target.dataset.key; if(k) setPlace(mainPlace(REGIONS.find(g=>g.key===k).sectors[0])); });
+$('sectors').addEventListener('click', e => { const k = e.target.dataset.key; if(k) setPlace(mainPlace(REGIONS.find(g=>g.key===regionKey).sectors.find(c=>c.key===k))); });
 $('tabs').addEventListener('click', e => { const k = e.target.dataset.key; if(k) setPlace(PLACES.find(p=>p.key===k)); });
 $('coords').addEventListener('keydown', e => { if(e.key==='Enter'){ e.preventDefault(); search(); } });
 $('go').addEventListener('click', search);
@@ -1423,7 +1508,7 @@ if(q.get('lat') && q.get('lon')){
   $('elev').value=current.elev??''; elevTouched = current.elev!=null;
   run();
 } else {
-  setPlace(PLACES.find(p=>p.key===q.get('lugar')) || PLACES[2]);
+  setPlace(PLACES.find(p=>p.key===q.get('lugar')) || DEFAULT_PLACE);
 }
 </script>
 </body>
