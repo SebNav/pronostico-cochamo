@@ -95,7 +95,9 @@
   .meta b{color:var(--ink);font-weight:600;text-align:right}
   .warn{color:var(--bad)!important}
   .meta b.wet{color:var(--mid)}
-  .bar.climb i{background:linear-gradient(90deg,#2fb57c,#3ccf8e)}
+  .bar.climb{position:relative}
+  .bar.climb i{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(90deg,#2fb57c,#3ccf8e)}
+  .bar.climb i.late{background:rgba(60,207,142,.35)}
   .why{font-size:11.5px;color:var(--faint);margin-top:6px;line-height:1.3}
   .day .hrs{font-size:12px;margin-top:6px;color:var(--ink);line-height:1.3}
   .day .hrs i{font-style:normal;color:var(--good);font-weight:600}
@@ -339,7 +341,8 @@
     <ul>
       <li><b>Escalable:</b> promedio, entre los cuatro sistemas, del % de escenarios en que ese día no llueve (&lt;1 mm) <i>y</i> la pared amanece seca. Se calcula escenario por escenario, así que ya incluye que haya que esperar a que la pared se seque.</li>
       <li><b>Pared al alba:</b> agua estimada en la roca al empezar el día (mediana de los escenarios). Cada día la lluvia suma milímetros (hasta un tope de 15, cuando la roca se satura) y el secado resta el doble de la evapotranspiración de referencia (ET0), que combina sol, viento, temperatura y humedad. <b>Seca</b> ≤3 mm, <b>húmeda</b> 3–8 mm, <b>mojada</b> &gt;8 mm. Como referencia: 10 mm de lluvia suelen requerir un día de secado; un temporal, dos o tres. Es una estimación: chorreras y grietas pueden seguir mojadas más tiempo.</li>
-      <li><b>Nota (parámetros por afinar):</b> el criterio solo mira la pared <i>al amanecer</i>, con la misma velocidad de secado para cualquier roca y orientación. Por eso un día soleado que sigue a uno o dos días de lluvia fuerte puede salir Dudoso o Malo aunque la pared se seque a media mañana (p. ej. conglomerado al sol). Los valores (tope 15 mm, secado 2×ET0, seca ≤3 mm) son una primera aproximación y probablemente hay que ajustarlos por sector.</li>
+      <li><b>Con espera:</b> si el día viene seco pero la pared amanece mojada, se reparte el secado de ese día entre las 7 y las 20 h. Si la pared queda seca antes de las 14 h en ≥60 % de los escenarios, el día pasa a <b>Dudosa</b> (nunca a Buena) y la tarjeta muestra desde qué hora se podría escalar. La barra clara indica ese porcentaje.</li>
+      <li><b>Secado por sector:</b> cada sector puede secar más rápido o más lento que el promedio. Villa Peluca seca 1,5 veces más rápido (sol desde temprano y viento constante). Estos valores son una primera aproximación y conviene afinarlos con la experiencia.</li>
       <li><b>Viento 2.000 m:</b> viento máximo entre las 8 y las 19 h a 800 hPa (~1.900–2.000 m, altura de la cumbre), mediana de los modelos. Para ECMWF y JMA se interpola entre 850 y 700 hPa. Desde 45 km/h el día baja a Dudosa; desde 65 km/h, a Mala.</li>
       <li><b>Prob. lluvia:</b> promedio, entre los cuatro sistemas, del % de escenarios con ≥1 mm ese día.</li>
       <li><b>Lluvia mm:</b> mediana de los modelos deterministas y, entre paréntesis, el menor y el mayor valor. Un rango amplio indica que los modelos no se ponen de acuerdo.</li>
@@ -386,7 +389,7 @@
     <div class="days" id="days"><div class="loading">Cargando modelos…</div></div>
     <div class="legend">
       <span><i class="dot" style="background:var(--good)"></i><b>Buena</b>: ≥60 % de escenarios escalables y <span id="windCrit">viento a 2.000 m</span> &lt;45 km/h</span>
-      <span><i class="dot" style="background:var(--mid)"></i><b>Dudosa</b>: 30–60 % escalables, o viento 45–65 km/h</span>
+      <span><i class="dot" style="background:var(--mid)"></i><b>Dudosa</b>: 30–60 % escalables, pared que se seca durante la mañana, o viento 45–65 km/h</span>
       <span><i class="dot" style="background:var(--bad)"></i><b>Mala</b>: &lt;30 % escalables, mediana ≥5 mm o viento ≥65 km/h</span>
     </div>
     <p class="sub" style="margin-top:10px"><b>Escalable</b> = no llueve ese día (&lt;1 mm) y la pared amanece seca. La pared se estima con un balance de agua: la lluvia de los días anteriores la moja y se seca según la evapotranspiración (sol, viento, calor y aire seco). Se calcula en cada uno de los ~140 escenarios de los cuatro sistemas.</p>
@@ -459,35 +462,37 @@
 //   lat/lon: point used for the forecast · elev: altitude in m (null = the terrain model decides)
 //   low: true for low or coastal crags, where the wind that matters is the gusts at 10 m, not the wind at 2,000 m
 //   points: several forecast points inside the same sector (optional)
+//   crag: link to the sector's page on theCrag (topos and routes)
+//   dry: drying speed of the wall relative to the default (1); >1 for sunny, windy rock that dries fast
 // Coordinates outside Cochamó are reference points from OpenStreetMap, not the exact base of the routes.
 const REGIONS = [
   {key:'nuble', name:'Ñuble', full:'Región de Ñuble', sectors:[
     {key:'las-trancas', short:'Las Trancas', name:'Las Trancas', zone:'Pinto', lat:-36.9147, lon:-71.4956, elev:null, info:'Deportiva · valle cordillerano', ref:'caserío de Las Trancas'},
   ]},
   {key:'biobio', name:'Biobío', full:'Región del Biobío', sectors:[
-    {key:'villa-peluca', short:'Villa Peluca', name:'Villa Peluca', zone:'Antuco', lat:-37.3361, lon:-71.6169, elev:null, low:true, info:'Deportiva · conglomerado volcánico', ref:'caserío de Villa Peluca'},
-    {key:'coliumo', short:'Coliumo', name:'Coliumo', zone:'Tomé', lat:-36.5235, lon:-72.9606, elev:null, low:true, info:'Deportiva y tradicional · costa', ref:'Virgen de Coliumo'},
-    {key:'punta-de-parra', short:'Punta de Parra', name:'Punta de Parra', zone:'Tomé', lat:-36.6719, lon:-72.9833, elev:null, low:true, info:'Deportiva · costa', ref:'la punta'},
+    {key:'villa-peluca', crag:'https://www.thecrag.com/es/escalar/chile/area/6448886019', short:'Villa Peluca', name:'Villa Peluca', zone:'Antuco', lat:-37.3361, lon:-71.6169, elev:null, low:true, dry:1.5, info:'Deportiva · conglomerado volcánico', ref:'caserío de Villa Peluca'},
+    {key:'coliumo', crag:'https://www.thecrag.com/es/escalar/chile/area/6621214746', short:'Coliumo', name:'Coliumo', zone:'Tomé', lat:-36.5235, lon:-72.9606, elev:null, low:true, info:'Deportiva y tradicional · costa', ref:'Virgen de Coliumo'},
+    {key:'punta-de-parra', crag:'https://www.thecrag.com/es/escalar/chile/area/6448890582', short:'Punta de Parra', name:'Punta de Parra', zone:'Tomé', lat:-36.6719, lon:-72.9833, elev:null, low:true, info:'Deportiva · costa', ref:'la punta'},
     {key:'chome', short:'Chome', name:'Chome', zone:'Hualpén', lat:-36.7734, lon:-73.2106, elev:null, low:true, info:'Boulder · costa', ref:'caleta Chome'},
     {key:'pirquinco', short:'Cerro Pirquinco', name:'Cerro Pirquinco', zone:'Alto Biobío', lat:-37.7763, lon:-71.6129, elev:null, info:'Tradicional · montaña', ref:'laguna Pirquinco, al pie del cerro'},
   ]},
   {key:'araucania', name:'Araucanía', full:'Región de La Araucanía', sectors:[
-    {key:'truful-truful', short:'Truful Truful', name:'Truful Truful', zone:'Melipeuco', lat:-38.7760, lon:-71.6328, elev:null, info:'Deportiva · sector nuevo (equipado desde 2020)', ref:'sendero Truful Truful'},
+    {key:'truful-truful', crag:'https://www.thecrag.com/es/escalar/chile/area/6620679735', short:'Truful Truful', name:'Truful Truful', zone:'Melipeuco', lat:-38.7760, lon:-71.6328, elev:null, info:'Deportiva · sector nuevo (equipado desde 2020)', ref:'sendero Truful Truful'},
   ]},
   {key:'los-rios', name:'Los Ríos', full:'Región de Los Ríos', sectors:[
-    {key:'llifen', short:'Llifén', name:'Llifén', zone:'Futrono', lat:-40.1869, lon:-72.2435, elev:null, info:'Deportiva y tradicional · basalto y granito', ref:'cerro Huequecura'},
-    {key:'loncoyen', short:'Loncoyén', name:'Loncoyén', zone:'Niebla, Valdivia', lat:-39.8201, lon:-73.4050, elev:null, low:true, info:'Deportiva y boulder · costa', ref:'roca Loncoyén, ruta T-350'},
+    {key:'llifen', crag:'https://www.thecrag.com/es/escalar/chile/area/6001167384', short:'Llifén', name:'Llifén', zone:'Futrono', lat:-40.1869, lon:-72.2435, elev:null, info:'Deportiva y tradicional · basalto y granito', ref:'cerro Huequecura'},
+    {key:'loncoyen', crag:'https://www.thecrag.com/es/escalar/chile/area/9024528426', short:'Loncoyén', name:'Loncoyén', zone:'Niebla, Valdivia', lat:-39.8201, lon:-73.4050, elev:null, low:true, info:'Deportiva y boulder · costa', ref:'roca Loncoyén, ruta T-350'},
   ]},
   {key:'los-lagos', name:'Los Lagos', full:'Región de Los Lagos', sectors:[
-    {key:'cochamo', short:'Cochamó', name:'Cochamó', zone:'Valle Cochamó', info:'Big wall y tradicional · granito', main:'base', points:[
+    {key:'cochamo', crag:'https://www.thecrag.com/es/escalar/chile/area/1203160254', short:'Cochamó', name:'Cochamó', zone:'Valle Cochamó', info:'Big wall y tradicional · granito', main:'base', points:[
       {key:'pueblo', short:'Pueblo', name:'Pueblo Cochamó', lat:-41.4923, lon:-72.3084, elev:null},
       {key:'valle', short:'Valle', name:'el valle', lat:-41.42, lon:-72.1347, elev:null},
       {key:'base', short:'Base El Monstruo', name:'la base de El Monstruo', lat:-41.4489, lon:-72.1192, elev:null},
       {key:'cumbre', short:'Cumbre (~1.900 m)', name:'la cumbre (~1.900 m)', lat:-41.4489, lon:-72.1192, elev:1900},
     ]},
-    {key:'nilque', short:'Ñilque', name:'Ñilque', zone:'Puyehue', lat:-40.7240, lon:-72.4333, elev:null, info:'Deportiva · revisar el estado de los pernos', ref:'caserío de Ñilque'},
-    {key:'petrohue', short:'Petrohué', name:'Petrohué', zone:'Puerto Varas', lat:-41.1383, lon:-72.4013, elev:null, info:'Deportiva · sector pequeño', ref:'caserío de Petrohué'},
-    {key:'correntoso', short:'Correntoso', name:'Correntoso', zone:'Puerto Montt', lat:-41.4531, lon:-72.6588, elev:null, info:'Deportiva · vías de todos los grados', ref:'caserío de Correntoso'},
+    {key:'nilque', crag:'https://www.thecrag.com/es/escalar/chile/area/7386305502', short:'Ñilque', name:'Ñilque', zone:'Puyehue', lat:-40.7240, lon:-72.4333, elev:null, info:'Deportiva · basalto · revisar el estado de los pernos', ref:'caserío de Ñilque'},
+    {key:'petrohue', crag:'https://www.thecrag.com/es/escalar/chile/area/3722662524', short:'Petrohué', name:'Petrohué', zone:'Puerto Varas', lat:-41.1383, lon:-72.4013, elev:null, info:'Deportiva · sector pequeño', ref:'caserío de Petrohué'},
+    {key:'correntoso', crag:'https://www.thecrag.com/es/escalar/chile/area/7218897441', short:'Correntoso', name:'Correntoso', zone:'Puerto Montt', lat:-41.4531, lon:-72.6588, elev:null, info:'Deportiva · granito · vías de todos los grados', ref:'caserío de Correntoso'},
   ]},
 ];
 // Flat list of forecast points, each one knowing its sector and region.
@@ -524,13 +529,15 @@ const H_FROM = 7, H_TO = 20;              // daylight hours considered for climb
 // Wall model: a "water bucket" in mm. Rain fills it (up to CAP, the rock saturates),
 // and each day it dries DRY_K × reference evapotranspiration (ET0 combines sun, wind, heat and dry air).
 // A day is climbable when it rains < DRY_MM that day and the wall starts the day with ≤ WALL_OK mm.
-// TODO: tune these. They are a first guess, shared by every rock type and aspect. Only the wall at
-// dawn counts, so a sunny day right after heavy rain can come out bad even if it dries by mid-morning
-// (seen in Villa Peluca, 26 Dec 2026). Possible fixes: judge the wall mid-morning, or a drying factor per sector.
+// If the day is dry but the wall starts wet, the day's drying is spread over the daylight hours
+// (H_FROM–H_TO): when the wall reaches WALL_OK by LATE_BY h the day counts as "climbable after waiting".
+// Such a day can be Dudosa at most, never Buena. Each sector can dry faster or slower with its `dry` factor.
+// TODO: tune these. They are a first guess (e.g. Villa Peluca dry 1.5, seen on 26 Dec 2026).
 const PAST = 3;            // days of past rain used to start the wall state
 const DRY_MM = 1;          // daily rain below this counts as a dry day
 const WALL_CAP = 15, DRY_K = 2, WALL_OK = 3, WALL_WET = 8;
 const ET0_DEFAULT = 2.5;   // mm/day, when no model gives ET0 (e.g. after day 16)
+const LATE_BY = 14;        // h: a wall that is dry by this hour still makes the day climbable (after waiting)
 const CLIMB_GOOD = 60, CLIMB_MID = 30;   // % of ensemble scenarios that are climbable
 const WIND_MID = 45, WIND_BAD = 65;      // km/h at ~2,000 m (800 hPa), max between 8 and 19 h
 
@@ -647,26 +654,36 @@ async function load(p){
     const d = r.value.daily;
     const keys = Object.keys(d).filter(k => /^precipitation_sum(_member\d+)?(_.+)?$/.test(k));
     // run the wall model for every scenario, starting PAST days ago with a dry wall
+    const dryF = p.dry ?? 1;
     const sims = keys.map(k => {
       let W = 0, alive = true;
       return d.time.map((t,j) => {
         const rain = d[k][j];
         if(rain==null || !alive){ alive = false; return null; }
+        const dayDry = DRY_K*dryF*etFor(t);
         const out = {wall:W, climb: rain < DRY_MM && W <= WALL_OK};
-        W = Math.max(0, Math.min(WALL_CAP, W + rain) - DRY_K*etFor(t));
+        // dry day, wet wall at dawn: hour when the wall reaches WALL_OK
+        if(rain < DRY_MM && W > WALL_OK && dayDry > 0){
+          const h = H_FROM + (W - WALL_OK) / dayDry * (H_TO - H_FROM);
+          if(h <= LATE_BY) out.ready = h;
+        }
+        W = Math.max(0, Math.min(WALL_CAP, W + rain) - dayDry);
         return out;
       });
     });
     const idx = dates.map(t => d.time.indexOf(t));
-    const prob = [], climb = [], wall = [];
+    const prob = [], climb = [], wall = [], late = [], ready = [];
     idx.forEach(j => {
       const vals = j<0 ? [] : keys.map(k => d[k][j]).filter(x => x!=null);
       const st = j<0 ? [] : sims.map(s => s[j]).filter(Boolean);
       prob.push(vals.length >= 5 ? 100 * vals.filter(x => x>=DRY_MM).length / vals.length : null);
       climb.push(st.length >= 5 ? 100 * st.filter(x => x.climb).length / st.length : null);
       wall.push(st.length >= 5 ? median(st.map(x => x.wall)) : null);
+      const lt = st.filter(x => x.ready!=null);
+      late.push(st.length >= 5 ? 100 * (st.filter(x => x.climb).length + lt.length) / st.length : null);
+      ready.push(lt.length ? median(lt.map(x => x.ready)) : null);
     });
-    return {...e, ok:true, n:keys.length, prob, climb, wall};
+    return {...e, ok:true, n:keys.length, prob, climb, wall, late, ready};
   });
 
   // hourly probability of rain (≥ RAIN_H mm/h): % of scenarios, averaged over the systems
@@ -701,6 +718,8 @@ function analyse(data){
       date:t,
       prob: mean(okE.map(e=>e.prob[i])),
       climb: mean(okE.map(e=>e.climb?.[i])),     // % of scenarios: dry day AND dry wall
+      late: mean(okE.map(e=>e.late?.[i])),       // same, also counting walls that dry by LATE_BY h
+      ready: median(okE.map(e=>e.ready?.[i])),   // typical hour the wall gets dry, on those days
       wall: median(okE.map(e=>e.wall?.[i])),      // estimated water on the wall at dawn (mm)
       pMed: median(pr), pMin: pr.length?Math.min(...pr):null, pMax: pr.length?Math.max(...pr):null,
       nModels: pr.length,
@@ -716,6 +735,10 @@ function analyse(data){
     if(d.climb!=null){
       s = d.climb >= CLIMB_GOOD ? 'g' : d.climb >= CLIMB_MID ? 'm' : 'b';
       why.push(`${Math.round(d.climb)} % de los escenarios con día y pared secos`);
+      // dry day whose wall dries during the morning: Dudosa at most, with the hour
+      if(s!=='g' && d.late!=null && d.late >= CLIMB_GOOD && d.ready!=null){
+        s = 'm'; d.wait = `Pared mojada al alba; seca hacia las ${Math.ceil(d.ready)} h en el ${Math.round(d.late)} % de los escenarios`;
+      }
     } else if(d.prob!=null || d.pMed!=null){
       // fallback (no scenarios): previous rule based on rain probability
       const prev = arr[i-1];
@@ -888,12 +911,12 @@ function render(data){
     return `<div class="hrs">🕐 ${parts.join(' · ')}</div>`;
   };
   $('days').innerHTML = rows.map((r,i) => `
-    <div class="day${i>=10?' far':''}${hr && i<HOUR_DAYS?' tap':''}" data-i="${i}" style="--c:${COLOR[r.status]}" title="${i>=10?'Pronóstico lejano: solo tendencia. ':''}${r.why.join(' · ')}">
+    <div class="day${i>=10?' far':''}${hr && i<HOUR_DAYS?' tap':''}" data-i="${i}" style="--c:${COLOR[r.status]}" title="${i>=10?'Pronóstico lejano: solo tendencia. ':''}${[...r.why, r.wait].filter(Boolean).join(' · ')}">
       <div class="d">${dayLabel(r.date)}</div>
       <span class="badge">${LABEL[r.status]}</span>
       ${iconFor(r)}
       ${r.nModels===0 ? `<div class="t" style="font-size:14px;color:var(--muted)">Solo probabilidad</div>` : `<div class="t">${fmt(r.tmax)}° <span>/ ${fmt(r.tmin)}°</span></div>`}
-      <div class="bar climb" title="Probabilidad de que el día sea escalable"><i style="width:${r.climb??0}%"></i></div>
+      <div class="bar climb" title="Probabilidad de que el día sea escalable${r.wait?' (barra clara: esperando que se seque la pared)':''}">${r.wait?`<i class="late" style="width:${r.late}%"></i>`:''}<i style="width:${r.climb??0}%"></i></div>
       <div class="meta">
         <span>Escalable</span><b>${r.climb==null?'—':Math.round(r.climb)+' %'}</b>
         <span>Pared al alba</span><b class="${r.wall!=null && r.wall>WALL_OK?'wet':''}">${wallLabel(r.wall)}</b>
@@ -905,6 +928,7 @@ function render(data){
         <span>Isoterma 0°</span><b>${r.fz==null?'—':fmt(r.fz)+' m'}</b>
         <span>Sol</span><b>${fmt(r.sun,1)} h</b>`}
       </div>
+      ${r.wait ? `<div class="hrs" title="${r.wait}">⏳ <i>Escalable desde ~${Math.ceil(r.ready)} h</i> · ${Math.round(r.late)} % con espera</div>` : ''}
       ${i < HOUR_DAYS ? hrsLine(r.date) : ''}
       ${r.why.length > 1 ? `<div class="why">⚠ ${r.why.slice(1).join(' · ')}</div>` : ''}
     </div>`).join('');
@@ -1277,7 +1301,8 @@ function updatePicker(p){
   const at = `${p.lat}, ${p.lon}`;
   $('sectorInfo').innerHTML = `<span>Lat <b>${p.lat}</b></span><span>Lon <b>${p.lon}</b></span>`
     + (c ? `<span>${c.info}</span>` : '') + (p.ref ? `<span>Punto de referencia: ${p.ref}</span>` : '')
-    + `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(at)}" target="_blank" rel="noopener">Google Maps</a>`;
+    + `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(at)}" target="_blank" rel="noopener">Google Maps</a>`
+    + (c?.crag ? `<a href="${c.crag}" target="_blank" rel="noopener">theCrag (vías y topos)</a>` : '');
 }
 
 function setPlace(p){
