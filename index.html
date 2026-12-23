@@ -63,13 +63,18 @@
   .picker .seg{justify-self:start;border-radius:22px}
   .sector{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;margin:10px 0 0;font-size:13.5px;color:var(--muted)}
   .sector b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
-  @media (max-width:560px){.picker{grid-template-columns:1fr;gap:5px}.picker .seg{margin-bottom:6px}}
+  @media (max-width:560px){.picker{grid-template-columns:1fr;gap:5px}.picker .seg{margin-bottom:6px;flex-wrap:nowrap;overflow-x:auto;max-width:100%;-webkit-overflow-scrolling:touch;scrollbar-width:none}.picker .seg::-webkit-scrollbar{display:none}.picker .seg button{flex:0 0 auto;white-space:nowrap}}
   .stamp{font-size:12.5px;color:var(--faint);margin-top:8px}
   .results{display:flex;flex-direction:column;gap:5px;margin-top:8px;max-width:560px}
   .results button{text-align:left;border:1px solid var(--line);background:var(--glass);color:var(--ink);border-radius:12px;padding:8px 12px;font:inherit;cursor:pointer}
   .results button:hover{border-color:var(--accent)}
   .results small{display:block;color:var(--muted);font-size:12px}
   .window.mapwin{padding:0;overflow:hidden;min-height:190px;position:relative;flex:1 1 280px}
+  .map-toggle{display:none;width:100%;justify-content:center;align-items:center;gap:6px;border:1px solid var(--line);background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);color:var(--ink);padding:8px 14px;border-radius:12px;font:inherit;font-size:13.5px;font-weight:500;cursor:pointer}
+  @media (max-width:560px){
+    .map-toggle{display:flex}
+    .window.mapwin.mob-closed{display:none}
+  }
   #map{position:absolute;inset:0;background:#26313d}
   .maphint{position:absolute;right:8px;top:8px;z-index:500;background:rgba(10,15,22,.75);color:#fff;font-size:11.5px;padding:3px 9px;border-radius:999px;pointer-events:none}
   .leaflet-popup-content{font:13px/1.4 Inter,system-ui,sans-serif;color:#111}
@@ -101,8 +106,17 @@
   .why{font-size:11.5px;color:var(--faint);margin-top:6px;line-height:1.3}
   .day .hrs{font-size:12px;margin-top:6px;color:var(--ink);line-height:1.3}
   .day .hrs i{font-style:normal;color:var(--good);font-weight:600}
-  .day.tap{cursor:pointer}
+  .day.tap{cursor:pointer;transition:border-color .15s,box-shadow .15s}
   .day.tap:hover{border-color:rgba(255,255,255,.35)}
+  .day.active{border-color:var(--good);box-shadow:0 0 0 1px var(--good)}
+  .tap-hint{margin-top:7px;font-size:11.5px;color:var(--good);font-weight:600;display:flex;align-items:center;justify-content:space-between}
+  .day-more{margin-top:7px;border-top:1px solid var(--line);padding-top:5px}
+  .day-more summary{cursor:pointer;font-size:11.5px;color:var(--muted);list-style:none;user-select:none}
+  .day-more summary::-webkit-details-marker{display:none}
+  .day-more summary::before{content:"▸ ";display:inline-block;transition:transform .15s}
+  .day-more[open] summary::before{content:"▾ "}
+  .day-more .meta{margin-top:5px}
+  .swatch-bar{display:inline-block;width:24px;height:6px;border-radius:99px;background:linear-gradient(90deg,#3ccf8e 60%,rgba(60,207,142,.35) 60%);vertical-align:middle;margin-right:6px}
   .hsum{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:13.5px;margin:0 0 12px}
   .hsum span{color:var(--muted)} .hsum b{font-weight:600}
   .hsum b.ok{color:var(--good)} .hsum b.rain{color:#7cc4ff} .hsum b.windy{color:var(--mid)}
@@ -167,7 +181,8 @@
     header{padding:0 0 6px}
     h1{font-size:24px;text-shadow:none;margin:2px 0}
     .lede,#views,.controls,.picker,.sector,.export,#range,.bgpick,#bgcredit,.links,iframe,#view-models,.window .s{display:none!important}
-    .card:has(#windy),.card:has(#links),.card:has(#bgpick){display:none!important}
+    .card:has(#windy),.card:has(#links),.card:has(#bgpick),.card.export-card{display:none!important}
+    .tap-hint,.day-more,.map-toggle{display:none!important}
     .printonly{display:block;font-size:12px;color:#333;margin:0 0 6px}
     .card,.window,.day{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:#fff!important;border-color:#ccc!important;box-shadow:none}
     .card{padding:10px;margin:8px 0;break-inside:avoid}
@@ -279,16 +294,10 @@
     <div class="hero-row">
       <div class="window"><div class="k">Próxima ventana buena</div><div class="v" id="winV">—</div><div class="s" id="winS"></div></div>
       <div class="window"><div class="k">Hoy en <span id="placeName"></span></div><div class="v" id="todayV">—</div><div class="s" id="todayS"></div></div>
-      <div class="window mapwin"><div id="map" aria-label="Mapa del punto del pronóstico"></div><div class="maphint">Toca el mapa para elegir otro punto</div></div>
+      <button type="button" class="map-toggle" id="mapToggle" aria-expanded="false">Ver mapa</button>
+      <div class="window mapwin mob-closed" id="mapWin"><div id="map" aria-label="Mapa del punto del pronóstico"></div><div class="maphint">Toca el mapa para elegir otro punto</div></div>
     </div>
     <div class="stamp" id="stamp"></div>
-    <div class="export">
-      <span class="muted">Exportar informe:</span>
-      <button class="xbtn" id="xPdf">PDF / imprimir</button>
-      <button class="xbtn" id="xCsv">Excel (CSV)</button>
-      <button class="xbtn" id="xTxt">Compartir texto</button>
-      <span class="sub" id="xMsg"></span>
-    </div>
   </div>
 </header>
 
@@ -346,7 +355,7 @@
       <li><b>Viento 2.000 m:</b> viento máximo entre las 8 y las 19 h a 800 hPa (~1.900–2.000 m, altura de la cumbre), mediana de los modelos. Para ECMWF y JMA se interpola entre 850 y 700 hPa. Desde 45 km/h el día baja a Dudosa; desde 65 km/h, a Mala.</li>
       <li><b>Prob. lluvia:</b> promedio, entre los cuatro sistemas, del % de escenarios con ≥1 mm ese día.</li>
       <li><b>Lluvia mm:</b> mediana de los modelos deterministas y, entre paréntesis, el menor y el mayor valor. Un rango amplio indica que los modelos no se ponen de acuerdo.</li>
-      <li><b>Sectores bajos o costeros</b> (Villa Peluca, Coliumo, Punta de Parra, Chome, Loncoyén): el día se evalúa con las ráfagas a 10 m, con los mismos límites de 45 y 65 km/h, en vez del viento a 2.000 m.</li>
+      <li><b>Sectores bajos, de valle o costeros</b> (todos salvo Cerro Pirquinco y la cumbre de Cochamó): el día se evalúa con las ráfagas a 10 m, con los mismos límites de 45 y 65 km/h, en vez del viento a 2.000 m.</li>
       <li><b>Ráfagas:</b> máximo diario a 10 m; en rojo desde 60 km/h. En la arista y la cumbre puede ser bastante más.</li>
       <li><b>Isoterma 0 °C:</b> altura máxima entre las 10 y las 18 h. Si queda bajo la cumbre, esperen nieve dura o hielo en el nevero; si llueve con isoterma alta, la nieve se ablanda.</li>
       <li><b>Sol h:</b> horas de sol directo; con más sol y viento la pared seca antes.</li>
@@ -391,6 +400,7 @@
       <span><i class="dot" style="background:var(--good)"></i><b>Buena</b>: ≥60 % de escenarios escalables y <span id="windCrit">viento a 2.000 m</span> &lt;45 km/h</span>
       <span><i class="dot" style="background:var(--mid)"></i><b>Dudosa</b>: 30–60 % escalables, pared que se seca durante la mañana, o viento 45–65 km/h</span>
       <span><i class="dot" style="background:var(--bad)"></i><b>Mala</b>: &lt;30 % escalables, mediana ≥5 mm o viento ≥65 km/h</span>
+      <span><i class="swatch-bar"></i><b>Barra</b>: verde = desde el alba · claro = tras secarse en la mañana</span>
     </div>
     <p class="sub" style="margin-top:10px"><b>Escalable</b> = no llueve ese día (&lt;1 mm) y la pared amanece seca. La pared se estima con un balance de agua: la lluvia de los días anteriores la moja y se seca según la evapotranspiración (sol, viento, calor y aire seco). Se calcula en cada uno de los ~140 escenarios de los cuatro sistemas.</p>
   </section>
@@ -437,6 +447,16 @@
     <iframe id="windy" loading="lazy" title="Windy"></iframe>
   </section>
 
+  <section class="card export-card">
+    <h2>Exportar informe</h2>
+    <div class="export" style="margin-top:8px">
+      <button class="xbtn" id="xPdf">PDF / imprimir</button>
+      <button class="xbtn" id="xCsv">Excel (CSV)</button>
+      <button class="xbtn" id="xTxt">Compartir texto</button>
+      <span class="sub" id="xMsg"></span>
+    </div>
+  </section>
+
   <section class="card">
     <h2>Otras páginas para contrastar</h2>
     <div class="links" id="links" style="margin-top:12px"></div>
@@ -467,7 +487,7 @@
 // Coordinates outside Cochamó are reference points from OpenStreetMap, not the exact base of the routes.
 const REGIONS = [
   {key:'nuble', name:'Ñuble', full:'Región de Ñuble', sectors:[
-    {key:'las-trancas', short:'Las Trancas', name:'Las Trancas', zone:'Pinto', lat:-36.9147, lon:-71.4956, elev:null, info:'Deportiva · valle cordillerano', ref:'caserío de Las Trancas'},
+    {key:'las-trancas', short:'Las Trancas', name:'Las Trancas', zone:'Pinto', lat:-36.9147, lon:-71.4956, elev:null, low:true, info:'Deportiva · valle cordillerano', ref:'caserío de Las Trancas'},
   ]},
   {key:'biobio', name:'Biobío', full:'Región del Biobío', sectors:[
     {key:'villa-peluca', crag:'https://www.thecrag.com/es/escalar/chile/area/6448886019', short:'Villa Peluca', name:'Villa Peluca', zone:'Antuco', lat:-37.3361, lon:-71.6169, elev:null, low:true, dry:1.5, info:'Deportiva · conglomerado volcánico', ref:'caserío de Villa Peluca'},
@@ -477,22 +497,22 @@ const REGIONS = [
     {key:'pirquinco', short:'Cerro Pirquinco', name:'Cerro Pirquinco', zone:'Alto Biobío', lat:-37.7763, lon:-71.6129, elev:null, info:'Tradicional · montaña', ref:'laguna Pirquinco, al pie del cerro'},
   ]},
   {key:'araucania', name:'Araucanía', full:'Región de La Araucanía', sectors:[
-    {key:'truful-truful', crag:'https://www.thecrag.com/es/escalar/chile/area/6620679735', short:'Truful Truful', name:'Truful Truful', zone:'Melipeuco', lat:-38.7760, lon:-71.6328, elev:null, info:'Deportiva · sector nuevo (equipado desde 2020)', ref:'sendero Truful Truful'},
+    {key:'truful-truful', crag:'https://www.thecrag.com/es/escalar/chile/area/6620679735', short:'Truful Truful', name:'Truful Truful', zone:'Melipeuco', lat:-38.7760, lon:-71.6328, elev:null, low:true, info:'Deportiva · sector nuevo (equipado desde 2020)', ref:'sendero Truful Truful'},
   ]},
   {key:'los-rios', name:'Los Ríos', full:'Región de Los Ríos', sectors:[
-    {key:'llifen', crag:'https://www.thecrag.com/es/escalar/chile/area/6001167384', short:'Llifén', name:'Llifén', zone:'Futrono', lat:-40.1869, lon:-72.2435, elev:null, info:'Deportiva y tradicional · basalto y granito', ref:'cerro Huequecura'},
+    {key:'llifen', crag:'https://www.thecrag.com/es/escalar/chile/area/6001167384', short:'Llifén', name:'Llifén', zone:'Futrono', lat:-40.1869, lon:-72.2435, elev:null, low:true, info:'Deportiva y tradicional · basalto y granito', ref:'cerro Huequecura'},
     {key:'loncoyen', crag:'https://www.thecrag.com/es/escalar/chile/area/9024528426', short:'Loncoyén', name:'Loncoyén', zone:'Niebla, Valdivia', lat:-39.8201, lon:-73.4050, elev:null, low:true, info:'Deportiva y boulder · costa', ref:'roca Loncoyén, ruta T-350'},
   ]},
   {key:'los-lagos', name:'Los Lagos', full:'Región de Los Lagos', sectors:[
     {key:'cochamo', crag:'https://www.thecrag.com/es/escalar/chile/area/1203160254', short:'Cochamó', name:'Cochamó', zone:'Valle Cochamó', info:'Big wall y tradicional · granito', main:'base', points:[
-      {key:'pueblo', short:'Pueblo', name:'Pueblo Cochamó', lat:-41.4923, lon:-72.3084, elev:null},
-      {key:'valle', short:'Valle', name:'el valle', lat:-41.42, lon:-72.1347, elev:null},
-      {key:'base', short:'Base El Monstruo', name:'la base de El Monstruo', lat:-41.4489, lon:-72.1192, elev:null},
+      {key:'pueblo', short:'Pueblo', name:'Pueblo Cochamó', lat:-41.4923, lon:-72.3084, elev:null, low:true},
+      {key:'valle', short:'Valle', name:'el valle', lat:-41.42, lon:-72.1347, elev:null, low:true},
+      {key:'base', short:'Base El Monstruo', name:'la base de El Monstruo', lat:-41.4489, lon:-72.1192, elev:null, low:true},
       {key:'cumbre', short:'Cumbre (~1.900 m)', name:'la cumbre (~1.900 m)', lat:-41.4489, lon:-72.1192, elev:1900},
     ]},
-    {key:'nilque', crag:'https://www.thecrag.com/es/escalar/chile/area/7386305502', short:'Ñilque', name:'Ñilque', zone:'Puyehue', lat:-40.7240, lon:-72.4333, elev:null, info:'Deportiva · basalto · revisar el estado de los pernos', ref:'caserío de Ñilque'},
-    {key:'petrohue', crag:'https://www.thecrag.com/es/escalar/chile/area/3722662524', short:'Petrohué', name:'Petrohué', zone:'Puerto Varas', lat:-41.1383, lon:-72.4013, elev:null, info:'Deportiva · sector pequeño', ref:'caserío de Petrohué'},
-    {key:'correntoso', crag:'https://www.thecrag.com/es/escalar/chile/area/7218897441', short:'Correntoso', name:'Correntoso', zone:'Puerto Montt', lat:-41.4531, lon:-72.6588, elev:null, info:'Deportiva · granito · vías de todos los grados', ref:'caserío de Correntoso'},
+    {key:'nilque', crag:'https://www.thecrag.com/es/escalar/chile/area/7386305502', short:'Ñilque', name:'Ñilque', zone:'Puyehue', lat:-40.7240, lon:-72.4333, elev:null, low:true, info:'Deportiva · basalto · revisar el estado de los pernos', ref:'caserío de Ñilque'},
+    {key:'petrohue', crag:'https://www.thecrag.com/es/escalar/chile/area/3722662524', short:'Petrohué', name:'Petrohué', zone:'Puerto Varas', lat:-41.1383, lon:-72.4013, elev:null, low:true, info:'Deportiva · sector pequeño', ref:'caserío de Petrohué'},
+    {key:'correntoso', crag:'https://www.thecrag.com/es/escalar/chile/area/7218897441', short:'Correntoso', name:'Correntoso', zone:'Puerto Montt', lat:-41.4531, lon:-72.6588, elev:null, low:true, info:'Deportiva · granito · vías de todos los grados', ref:'caserío de Correntoso'},
   ]},
 ];
 // Flat list of forecast points, each one knowing its sector and region.
@@ -807,6 +827,7 @@ function renderHourly(data){
   if(hourDay >= days.length) hourDay = 0;
   const names = ['Hoy','Mañana'];
   $('hourTabs').innerHTML = days.map((t,i) => `<button data-i="${i}" class="${i===hourDay?'on':''}">${names[i] ?? dayLabel(t)}</button>`).join('');
+  document.querySelectorAll('#days .day.tap').forEach(el => el.classList.toggle('active', +el.dataset.i === hourDay));
   const date = days[hourDay], d = hr.filter(r => r.date === date), s = daySummary(hr, date);
 
   $('hourSum').innerHTML = `
@@ -910,8 +931,17 @@ function render(data){
     if(s.rain.length) parts.push(`lluvia ${fmtRanges(s.rain)}`);
     return `<div class="hrs">🕐 ${parts.join(' · ')}</div>`;
   };
-  $('days').innerHTML = rows.map((r,i) => `
-    <div class="day${i>=10?' far':''}${hr && i<HOUR_DAYS?' tap':''}" data-i="${i}" style="--c:${COLOR[r.status]}" title="${i>=10?'Pronóstico lejano: solo tendencia. ':''}${[...r.why, r.wait].filter(Boolean).join(' · ')}">
+  $('days').innerHTML = rows.map((r,i) => {
+    const canHour = hr && i < HOUR_DAYS;
+    const isAct = canHour && i === hourDay;
+    const mainWind = p.low
+      ? `<span>Ráfagas 10 m</span><b class="${windClass(r.gust)}">${fmt(r.gust)} km/h</b>`
+      : `<span>Viento 2.000 m</span><b class="${windClass(r.w800)}">${fmt(r.w800)} km/h</b>`;
+    const otherWind = p.low
+      ? `<span>Viento 2.000 m</span><b>${fmt(r.w800)} km/h</b>`
+      : `<span>Ráfagas 10 m</span><b class="${(r.gust??0)>=60?'warn':''}">${fmt(r.gust)} km/h</b>`;
+    return `
+    <div class="day${i>=10?' far':''}${canHour?' tap':''}${isAct?' active':''}" data-i="${i}" style="--c:${COLOR[r.status]}" title="${i>=10?'Pronóstico lejano: solo tendencia. ':''}${[...r.why, r.wait].filter(Boolean).join(' · ')}">
       <div class="d">${dayLabel(r.date)}</div>
       <span class="badge">${LABEL[r.status]}</span>
       ${iconFor(r)}
@@ -920,18 +950,22 @@ function render(data){
       <div class="meta">
         <span>Escalable</span><b>${r.climb==null?'—':Math.round(r.climb)+' %'}</b>
         <span>Pared al alba</span><b class="${r.wall!=null && r.wall>WALL_OK?'wet':''}">${wallLabel(r.wall)}</b>
-        <span>Prob. lluvia</span><b>${r.prob==null?'—':Math.round(r.prob)+' %'}</b>
-        ${r.nModels===0 ? `<span>Fuente</span><b>GEFS</b>` : `<span>Lluvia</span><b>${fmt(r.pMed,1)} mm</b>
-        <span>Rango</span><b>${fmt(r.pMin,1)}–${fmt(r.pMax,1)}</b>
-        <span>Viento 2.000 m</span><b class="${p.low?'':windClass(r.w800)}">${fmt(r.w800)} km/h</b>
-        <span>Ráfagas 10 m</span><b class="${p.low?windClass(r.gust):(r.gust??0)>=60?'warn':''}">${fmt(r.gust)} km/h</b>
-        <span>Isoterma 0°</span><b>${r.fz==null?'—':fmt(r.fz)+' m'}</b>
-        <span>Sol</span><b>${fmt(r.sun,1)} h</b>`}
+        ${r.nModels===0
+          ? `<span>Prob. lluvia</span><b>${r.prob==null?'—':Math.round(r.prob)+' %'}</b><span>Fuente</span><b>GEFS</b>`
+          : `<span>Lluvia</span><b>${fmt(r.pMed,1)} mm</b>${mainWind}<span>Isoterma 0°</span><b>${r.fz==null?'—':fmt(r.fz)+' m'}</b>`}
       </div>
+      ${r.nModels>0 ? `<details class="day-more"><summary>Más datos</summary><div class="meta">
+        <span>Prob. lluvia</span><b>${r.prob==null?'—':Math.round(r.prob)+' %'}</b>
+        <span>Rango</span><b>${fmt(r.pMin,1)}–${fmt(r.pMax,1)}</b>
+        ${otherWind}
+        <span>Sol</span><b>${fmt(r.sun,1)} h</b>
+      </div></details>` : ''}
       ${r.wait ? `<div class="hrs" title="${r.wait}">⏳ <i>Escalable desde ~${Math.ceil(r.ready)} h</i> · ${Math.round(r.late)} % con espera</div>` : ''}
       ${i < HOUR_DAYS ? hrsLine(r.date) : ''}
       ${r.why.length > 1 ? `<div class="why">⚠ ${r.why.slice(1).join(' · ')}</div>` : ''}
-    </div>`).join('');
+      ${canHour ? `<div class="tap-hint"><span>Ver por hora</span><span>›</span></div>` : ''}
+    </div>`;
+  }).join('');
   renderHourly(data);
 
   // per-model table
@@ -1484,9 +1518,17 @@ $('hourTabs').addEventListener('click', e => {
   hourDay = +b.dataset.i; renderHourly(lastData);
 });
 $('days').addEventListener('click', e => {
+  if(e.target.closest('.day-more')) return;
   const c = e.target.closest('.day.tap'); if(!c || !lastData) return;
   hourDay = +c.dataset.i; renderHourly(lastData);
   $('hourCard').scrollIntoView({behavior:'smooth', block:'start'});
+});
+$('mapToggle')?.addEventListener('click', () => {
+  const w = $('mapWin'), closed = w.classList.toggle('mob-closed');
+  const btn = $('mapToggle');
+  btn.textContent = closed ? 'Ver mapa' : 'Ocultar mapa';
+  btn.setAttribute('aria-expanded', String(!closed));
+  if(!closed && map) setTimeout(() => { map.invalidateSize(); map.setView([current.lat, current.lon], map.getZoom(), {animate:false}); }, 50);
 });
 
 // ---------- background ----------
