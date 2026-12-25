@@ -52,6 +52,10 @@
   .seg button.on{background:#fff;color:#0d141c}
   .controls{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:18px 0 4px}
   details.custom{color:var(--muted);font-size:13.5px}
+  .locate{font:inherit;font-size:13.5px;color:var(--ink);cursor:pointer;padding:8px 14px;border-radius:999px;background:var(--glass);border:1px solid var(--accent)}
+  .locate:hover{background:var(--glass-2)}
+  .locate:disabled{opacity:.6;cursor:progress}
+  #locMsg:empty{display:none}
   details.custom summary{cursor:pointer;list-style:none;padding:8px 12px;border-radius:999px;background:var(--glass);border:1px solid var(--line)}
   details.custom[open] summary{margin-bottom:8px}
   .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -280,6 +284,8 @@
     </div>
     <div class="sector" id="sectorInfo"></div>
     <div class="controls">
+      <button class="locate" id="locate" type="button" title="Usa el GPS o la red de tu dispositivo para pronosticar donde estás">📍 Pronóstico donde estoy</button>
+      <span class="sub" id="locMsg" role="status"></span>
       <details class="custom" id="customBox">
         <summary>🔎 Otro lugar</summary>
         <div class="row">
@@ -1318,9 +1324,38 @@ async function reverseRegion(p){
     const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&accept-language=es&zoom=12&lat=${p.lat}&lon=${p.lon}`);
     if(!r.ok) return;
     const js = await r.json(); const reg = regionFrom(js.address);
-    if(reg && current === p){ p.region = reg; updateHeader(p); setUrl({lat:p.lat, lon:p.lon, elev:p.elev??'', nombre:p.short||'', region:reg}); }
+    if(reg && current === p){ p.region = reg; updateHeader(p); if(!p.mine) setUrl({lat:p.lat, lon:p.lon, elev:p.elev??'', nombre:p.short||'', region:reg}); }
   }catch(e){}
 }
+
+// "Forecast where I am": browser geolocation, then a nearby place name for the header.
+async function locateMe(){
+  const btn = $('locate'), msg = $('locMsg');
+  if(!navigator.geolocation){ msg.textContent = 'Tu navegador no permite obtener la ubicación.'; return; }
+  btn.disabled = true; msg.textContent = 'Buscando tu ubicación…';
+  navigator.geolocation.getCurrentPosition(async pos => {
+    const {latitude:lat, longitude:lon, accuracy} = pos.coords;
+    let name = 'tu ubicación', region = '';
+    try{
+      const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&accept-language=es&zoom=14&lat=${lat}&lon=${lon}`);
+      if(r.ok){
+        const a = (await r.json()).address || {};
+        const town = a.village || a.town || a.city || a.hamlet || a.suburb || a.municipality;
+        if(town) name = `${town} (tu ubicación)`;
+        region = regionFrom(a) || '';
+      }
+    }catch(e){}
+    btn.disabled = false;
+    msg.textContent = accuracy > 2000 ? `Ubicación aproximada (±${Math.round(accuracy/1000)} km).` : '';
+    usePoint({lat, lon, name, region, mine:true});
+  }, err => {
+    btn.disabled = false;
+    msg.textContent = err.code === err.PERMISSION_DENIED
+      ? 'No diste permiso para usar tu ubicación. Actívalo en el navegador (ícono del candado) o busca el lugar en "Otro lugar".'
+      : 'No se pudo obtener tu ubicación. Inténtalo de nuevo o busca el lugar en "Otro lugar".';
+  }, {enableHighAccuracy:true, timeout:15000, maximumAge:300000});
+}
+$('locate').addEventListener('click', locateMe);
 
 // Region → sector → point buttons, and the coordinates of the chosen point.
 let regionKey = DEFAULT_PLACE.regionKey;
@@ -1347,14 +1382,15 @@ function setPlace(p){
 }
 
 // A searched place, a map tap or pasted coordinates.
-function usePoint({lat, lon, name, elev, region}){
+// mine: the user's own location; it is kept out of the URL so it isn't shared by accident.
+function usePoint({lat, lon, name, elev, region, mine}){
   const e = elevTouched && $('elev').value!=='' ? +$('elev').value : (elev ?? null);
   $('elev').value = e ?? '';
   const named = name && !/^punto /.test(name);
   current = {key:'custom', name: name || 'punto personalizado', short: named ? name : undefined, region: region || '',
-             lat:+(+lat).toFixed(5), lon:+(+lon).toFixed(5), elev:e};
+             lat:+(+lat).toFixed(5), lon:+(+lon).toFixed(5), elev:e, mine:!!mine};
   $('results').innerHTML = '';
-  setUrl({lat:current.lat, lon:current.lon, elev:current.elev??'', nombre:current.short||'', region:current.region});
+  setUrl(mine ? {} : {lat:current.lat, lon:current.lon, elev:current.elev??'', nombre:current.short||'', region:current.region});
   updateHeader(current);
   if(!current.region) reverseRegion(current);
   run();
