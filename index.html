@@ -45,6 +45,10 @@
   .window .k{font-size:12px;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);font-weight:600}
   .window .v{font-family:Fraunces,Georgia,serif;font-size:28px;margin-top:4px}
   .window .s{color:var(--muted);font-size:13.5px;margin-top:4px}
+  .wins{list-style:none;margin:12px 0 0;padding:10px 0 0;border-top:1px solid var(--line);font-size:13.5px}
+  .wins:empty{display:none}
+  .wins li{margin:0;display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px;padding:3px 0}
+  .wins span{color:var(--muted)}
 
   /* controls */
   .seg{display:inline-flex;flex-wrap:wrap;gap:4px;background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:999px;padding:4px}
@@ -298,7 +302,7 @@
       </details>
     </div>
     <div class="hero-row">
-      <div class="window"><div class="k">Próxima ventana buena</div><div class="v" id="winV">—</div><div class="s" id="winS"></div></div>
+      <div class="window"><div class="k" id="winK">Próxima ventana buena</div><div class="v" id="winV">—</div><div class="s" id="winS"></div><ul class="wins" id="winMore"></ul></div>
       <div class="window"><div class="k">Hoy en <span id="placeName"></span></div><div class="v" id="todayV">—</div><div class="s" id="todayS"></div></div>
       <button type="button" class="map-toggle" id="mapToggle" aria-expanded="false">Ver mapa</button>
       <div class="window mapwin mob-closed" id="mapWin"><div id="map" aria-label="Mapa del punto del pronóstico"></div><div class="maphint">Toca el mapa para elegir otro punto</div></div>
@@ -903,6 +907,22 @@ const LABEL = {g:'Buena', m:'Dudosa', b:'Mala', n:'Sin datos'};
 const COLOR_PRINT = {g:'#bfeed8', m:'#fbe3b3', b:'#ffc9c9', n:'#e3e7ec'};
 const dayLong = iso => new Date(iso+'T12:00:00').toLocaleDateString('es-CL',{weekday:'short', day:'numeric', month:'short'});
 
+// Every run of consecutive "Buena" days. far: it starts on day 11 or later, where the forecast is only a trend.
+function goodWindows(rows){
+  const out = [];
+  rows.forEach((r,i) => {
+    if(r.status!=='g') return;
+    if(i && rows[i-1].status==='g') out[out.length-1].days.push(r);
+    else out.push({days:[r], far:i>=10});
+  });
+  return out.map(w => {
+    const c = w.days.map(r => r.climb).filter(x => x!=null).map(Math.round), lo = Math.min(...c), hi = Math.max(...c);
+    return {...w, pct: c.length ? (lo===hi ? `${lo} %` : `${lo}–${hi} %`) : ''};
+  });
+}
+const winRange = (w, f) => w.days.length===1 ? f(w.days[0].date) : `${f(w.days[0].date)} → ${f(w.days[w.days.length-1].date)}`;
+const winDays = w => `${w.days.length} día${w.days.length>1?'s':''}`;
+
 // ---------- render ----------
 let lastData = null, lastRows = null;
 function render(data){
@@ -913,17 +933,18 @@ function render(data){
   $('windCrit').textContent = p.low ? 'ráfagas a 10 m' : 'viento a 2.000 m';
   $('stamp').textContent = `${p.lat}, ${p.lon}${p.elev?` · ${p.elev} m`:''} · actualizado ${new Date(data.at).toLocaleString('es-CL')}`;
 
-  // best window: first run of consecutive "g"
-  let s=-1,e=-1;
-  for(let i=0;i<rows.length;i++){ if(rows[i].status==='g'){ if(s<0) s=i; e=i; } else if(s>=0) break; }
-  if(s>=0){
-    $('winV').textContent = s===e ? dayLong(rows[s].date) : `${dayLong(rows[s].date)} → ${dayLong(rows[e].date)}`;
-    const cl = rows.slice(s,e+1).map(r=>r.climb).filter(x=>x!=null);
-    $('winS').textContent = `${e-s+1} día${e>s?'s':''}` + (cl.length ? ` · escalable en ${Math.round(Math.min(...cl))===Math.round(Math.max(...cl)) ? Math.round(cl[0]) : Math.round(Math.min(...cl))+'–'+Math.round(Math.max(...cl))} % de los escenarios` : '');
+  // good windows: the first one in large type, the later ones listed below it
+  const wins = goodWindows(rows);
+  $('winK').textContent = wins.length > 1 ? `Próximas ventanas buenas (${wins.length})` : 'Próxima ventana buena';
+  if(wins.length){
+    $('winV').textContent = winRange(wins[0], dayLong);
+    $('winS').textContent = winDays(wins[0]) + (wins[0].pct ? ` · escalable en ${wins[0].pct} de los escenarios` : '') + (wins[0].far ? ' · ⚠ solo tendencia' : '');
   } else {
     $('winV').textContent = `Ninguna en ${rows.length} días`;
     $('winS').textContent = 'Ningún día con buena probabilidad de día seco, pared seca y viento moderado.';
   }
+  $('winMore').innerHTML = wins.slice(1).map(w =>
+    `<li${w.far ? ' title="Pronóstico lejano: solo tendencia"' : ''}><b>${winRange(w, dayLong)}${w.far ? ' ⚠' : ''}</b><span>${winDays(w)}${w.pct ? ` · ${w.pct}` : ''}</span></li>`).join('');
   const t0 = rows[0];
   $('todayV').innerHTML = `${fmt(t0.tmax)}° / ${fmt(t0.tmin)}° · <span style="color:${COLOR[t0.status]}">${LABEL[t0.status]}</span>`;
   $('todayS').textContent = `Escalable ${t0.climb==null?'—':Math.round(t0.climb)+' %'} · pared ${wallLabel(t0.wall).toLowerCase()} · lluvia ${fmt(t0.pMed,1)} mm · ${windName(p).toLowerCase()} ${fmt(windOf(p, t0))} km/h`;
@@ -1112,11 +1133,13 @@ function download(name, text, type){
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
 function summaryText(){
-  const p = lastData.place, rows = lastRows;
+  const p = lastData.place, rows = lastRows, wins = goodWindows(rows);
   const lines = [
     `Pronóstico para ${p.name} (${p.lat}, ${p.lon}${p.elev?`, ${p.elev} m`:''})`,
     `Actualizado: ${new Date(lastData.at).toLocaleString('es-CL')} · ${rows.length} días`,
-    `Próxima ventana buena: ${$('winV').textContent}`,
+    ...(wins.length > 1
+      ? ['Próximas ventanas buenas:', ...wins.map(w => `- ${winRange(w, dayLong)} (${winDays(w)}${w.pct ? `, ${w.pct}` : ''})${w.far ? ' ⚠' : ''}`)]
+      : [`Próxima ventana buena: ${$('winV').textContent}`]),
     '',
   ];
   rows.forEach((r,i) => {
