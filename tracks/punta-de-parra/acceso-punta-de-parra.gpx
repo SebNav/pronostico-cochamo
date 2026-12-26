@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="pronostico-cochamo" xmlns="http://www.topografix.com/GPX/1/1">
+<metadata><name>Acceso – Paredes de Punta de Parra</name><desc>Senderos de OpenStreetMap; altitud aproximada (modelo de terreno, Terrain Tiles en AWS). Referencial: no reemplaza la señalización ni la información local.</desc><copyright author="OpenStreetMap contributors"><license>https://opendatacommons.org/licenses/odbl/1-0/</license></copyright><bounds minlat="-36.6751911" minlon="-72.9838391" maxlat="-36.6710703" maxlon="-72.9726803"/></metadata>
+<trk><name>Acceso – Paredes de Punta de Parra</name><src>OpenStreetMap (ODbL)</src><trkseg>
+<trkpt lat="-36.6751911" lon="-72.9726803"><ele>168</ele></trkpt>
+<trkpt lat="-36.6751707" lon="-72.9731062"><ele>168</ele></trkpt>
+<trkpt lat="-36.6751175" lon="-72.9734207"><ele>165</ele></trkpt>
+<trkpt lat="-36.6749852" lon="-72.9737043"><ele>163</ele></trkpt>
+<trkpt lat="-36.6747969" lon="-72.9739095"><ele>163</ele></trkpt>
+<trkpt lat="-36.6744608" lon="-72.9741289"><ele>161</ele></trkpt>
+<trkpt lat="-36.6742365" lon="-72.9741979"><ele>162</ele></trkpt>
+<trkpt lat="-36.6739224" lon="-72.9742543"><ele>161</ele></trkpt>
+<trkpt lat="-36.6736002" lon="-72.9742402"><ele>157</ele></trkpt>
+<trkpt lat="-36.6734284" lon="-72.9743216"><ele>152</ele></trkpt>
+<trkpt lat="-36.6731366" lon="-72.9744205"><ele>151</ele></trkpt>
+<trkpt lat="-36.6730385" lon="-72.9745267"><ele>150</ele></trkpt>
+<trkpt lat="-36.6730022" lon="-72.9746619"><ele>148</ele></trkpt>
+<trkpt lat="-36.6728903" lon="-72.9750911"><ele>141</ele></trkpt>
+<trkpt lat="-36.6726408" lon="-72.9755524"><ele>136</ele></trkpt>
+<trkpt lat="-36.6723568" lon="-72.9757777"><ele>135</ele></trkpt>
+<trkpt lat="-36.6719954" lon="-72.9759386"><ele>133</ele></trkpt>
+<trkpt lat="-36.6719352" lon="-72.9765824"><ele>128</ele></trkpt>
+<trkpt lat="-36.6719266" lon="-72.9772905"><ele>125</ele></trkpt>
+<trkpt lat="-36.6719266" lon="-72.9780737"><ele>118</ele></trkpt>
+<trkpt lat="-36.6719696" lon="-72.978814"><ele>117</ele></trkpt>
+<trkpt lat="-36.6719524" lon="-72.9795435"><ele>108</ele></trkpt>
+<trkpt lat="-36.6718319" lon="-72.9802731"><ele>100</ele></trkpt>
+<trkpt lat="-36.6716426" lon="-72.9806164"><ele>99</ele></trkpt>
+<trkpt lat="-36.6715996" lon="-72.9809812"><ele>99</ele></trkpt>
+<trkpt lat="-36.6716684" lon="-72.9812923"><ele>101</ele></trkpt>
+<trkpt lat="-36.6718061" lon="-72.9816678"><ele>100</ele></trkpt>
+<trkpt lat="-36.6718663" lon="-72.9820541"><ele>96</ele></trkpt>
+<trkpt lat="-36.6718319" lon="-72.9823116"><ele>95</ele></trkpt>
+<trkpt lat="-36.6719266" lon="-72.9825154"><ele>95</ele></trkpt>
+<trkpt lat="-36.6718663" lon="-72.9827407"><ele>91</ele></trkpt>
+<trkpt lat="-36.6717028" lon="-72.9829017"><ele>85</ele></trkpt>
+<trkpt lat="-36.6714533" lon="-72.9830733"><ele>74</ele></trkpt>
+<trkpt lat="-36.6713414" lon="-72.9831484"><ele>69</ele></trkpt>
+<trkpt lat="-36.6711779" lon="-72.9832128"><ele>60</ele></trkpt>
+<trkpt lat="-36.6711322" lon="-72.9832289"><ele>57</ele></trkpt>
+<trkpt lat="-36.6710913" lon="-72.983186"><ele>56</ele></trkpt>
+<trkpt lat="-36.6710709" lon="-72.9832396"><ele>53</ele></trkpt>
+<trkpt lat="-36.6710703" lon="-72.9832919"><ele>51</ele></trkpt>
+<trkpt lat="-36.6711117" lon="-72.9833503"><ele>53</ele></trkpt>
+<trkpt lat="-36.671116" lon="-72.9834307"><ele>51</ele></trkpt>
+<trkpt lat="-36.6711182" lon="-72.9834703"><ele>50</ele></trkpt>
+<trkpt lat="-36.67112" lon="-72.9834821"><ele>50</ele></trkpt>
+<trkpt lat="-36.6711241" lon="-72.9835092"><ele>49</ele></trkpt>
+<trkpt lat="-36.6711419" lon="-72.9835326"><ele>49</ele></trkpt>
+<trkpt lat="-36.671162" lon="-72.9835959"><ele>46</ele></trkpt>
+<trkpt lat="-36.6711714" lon="-72.9836741"><ele>42</ele></trkpt>
+<trkpt lat="-36.6711526" lon="-72.9837244"><ele>38</ele></trkpt>
+<trkpt lat="-36.6711596" lon="-72.983772"><ele>35</ele></trkpt>
+<trkpt lat="-36.6711607" lon="-72.9838109"><ele>33</ele></trkpt>
+<trkpt lat="-36.6711273" lon="-72.9838337"><ele>31</ele></trkpt>
+<trkpt lat="-36.6711101" lon="-72.9838391"><ele>30</ele></trkpt>
+</trkseg></trk>
+</gpx>

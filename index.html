@@ -50,6 +50,21 @@
   .wins li{margin:0;display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 12px;padding:3px 0}
   .wins span{color:var(--muted)}
 
+  /* access tracks */
+  .trackgrid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:16px;margin-top:12px}
+  #trackMap{height:440px;border-radius:14px;background:#1d2630;z-index:0}
+  #trackNote:empty{display:none}
+  .tracks{list-style:none;margin:0;padding:0}
+  .tracks li{margin:0 0 8px;display:flex;align-items:stretch;border:1px solid var(--line);border-left:5px solid var(--c);border-radius:12px;background:var(--glass-2);overflow:hidden}
+  .tracks li.on{border-color:var(--c)}
+  .tracks button{flex:1;min-width:0;border:0;background:transparent;color:var(--ink);font:inherit;text-align:left;padding:10px 12px;cursor:pointer}
+  .tracks b{display:block;font-weight:600}
+  .tracks small{display:block;color:var(--muted);margin-top:2px}
+  .tracks a{display:flex;align-items:center;padding:0 14px;border-left:1px solid var(--line);color:var(--accent);text-decoration:none;font-size:13px;font-weight:600;white-space:nowrap}
+  .trackall{display:inline-block;text-decoration:none;font-size:13.5px}
+  .trackall[hidden]{display:none}
+  @media (max-width:760px){.trackgrid{grid-template-columns:minmax(0,1fr)}#trackMap{height:320px}}
+
   /* controls */
   .seg{display:inline-flex;flex-wrap:wrap;gap:4px;background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:999px;padding:4px}
   .seg button{border:0;background:transparent;color:var(--muted);padding:8px 14px;border-radius:999px;font:inherit;font-weight:500;cursor:pointer}
@@ -188,7 +203,7 @@
     .wrap{max-width:none;padding:0}
     header{padding:0 0 6px}
     h1{font-size:24px;text-shadow:none;margin:2px 0}
-    .lede,#views,.controls,.picker,.sector,.export,#range,.bgpick,#bgcredit,.links,iframe,#view-models,.window .s{display:none!important}
+    #trackCard,.lede,#views,.controls,.picker,.sector,.export,#range,.bgpick,#bgcredit,.links,iframe,#view-models,.window .s{display:none!important}
     .card:has(#windy),.card:has(#links),.card:has(#bgpick),.card.export-card{display:none!important}
     .tap-hint,.day-more,.map-toggle{display:none!important}
     .printonly{display:block;font-size:12px;color:#333;margin:0 0 6px}
@@ -428,6 +443,20 @@
     <p class="sub" style="margin-top:8px">Verde bajo la hora: hora seca y con viento moderado entre las 7 y las 20 h. Toca una tarjeta de los 3 primeros días para ver su detalle aquí.</p>
   </section>
 
+  <section class="card" id="trackCard" hidden>
+    <h2>Senderos de acceso</h2>
+    <p class="hint">Toca un sendero para verlo en el mapa. Los archivos GPX se abren en Garmin, Wikiloc, OsmAnd, Gaia GPS o Google Earth.</p>
+    <p class="hint" id="trackNote"></p>
+    <div class="trackgrid">
+      <div id="trackMap" aria-label="Mapa de los senderos del sector"></div>
+      <div>
+        <ul class="tracks" id="trackList"></ul>
+        <a class="btn trackall" id="trackAll" download hidden>⬇ Descargar todos (GPX)</a>
+      </div>
+    </div>
+    <p class="sub" style="margin-top:10px">Trazados de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> (licencia ODbL); altitud estimada con un modelo de terreno. Son referenciales y pueden tener errores: confirma en terreno el estado del sendero, los cruces de río y los permisos, y descarga el track antes de salir, porque puede no haber señal.</p>
+  </section>
+
   <div class="grid2">
     <section class="card">
       <h2>Lluvia por modelo</h2>
@@ -492,6 +521,9 @@
 //   lat/lon: point used for the forecast · elev: altitude in m (null = the terrain model decides)
 //   low: true for low or coastal crags, where the wind that matters is the gusts at 10 m, not the wind at 2,000 m
 //   points: several forecast points inside the same sector (optional)
+//   tracks: GPX files in tracks/, drawn on the map of the sector and offered for download. To add one, save the
+//     .gpx in tracks/<sector>/ and add {file, name, note}; distance and altitude are read from the file.
+//   tracksAll: one GPX with every track · tracksNote: warning shown above the list
 //   crag: link to the sector's page on theCrag (topos and routes)
 //   dry: drying speed of the wall relative to the default (1); >1 for sunny, windy rock that dries fast
 // Coordinates outside Cochamó are reference points from OpenStreetMap, not the exact base of the routes.
@@ -501,8 +533,8 @@ const REGIONS = [
   ]},
   {key:'biobio', name:'Biobío', full:'Región del Biobío', sectors:[
     {key:'villa-peluca', crag:'https://www.thecrag.com/es/escalar/chile/area/6448886019', short:'Villa Peluca', name:'Villa Peluca', zone:'Antuco', lat:-37.3361, lon:-71.6169, elev:null, low:true, dry:1.5, info:'Deportiva · conglomerado volcánico', ref:'caserío de Villa Peluca'},
-    {key:'coliumo', crag:'https://www.thecrag.com/es/escalar/chile/area/6621214746', short:'Coliumo', name:'Coliumo', zone:'Tomé', lat:-36.5235, lon:-72.9606, elev:null, low:true, info:'Deportiva y tradicional · costa', ref:'Virgen de Coliumo'},
-    {key:'punta-de-parra', crag:'https://www.thecrag.com/es/escalar/chile/area/6448890582', short:'Punta de Parra', name:'Punta de Parra', zone:'Tomé', lat:-36.6719, lon:-72.9833, elev:null, low:true, info:'Deportiva · costa', ref:'la punta'},
+    {key:'coliumo', tracks:[{file:'coliumo/necochea-coliumo.gpx', name:'Playa Necochea → paredes'}], crag:'https://www.thecrag.com/es/escalar/chile/area/6621214746', short:'Coliumo', name:'Coliumo', zone:'Tomé', lat:-36.5235, lon:-72.9606, elev:null, low:true, info:'Deportiva y tradicional · costa', ref:'Virgen de Coliumo'},
+    {key:'punta-de-parra', tracks:[{file:'punta-de-parra/acceso-punta-de-parra.gpx', name:'Acceso → paredes'}], crag:'https://www.thecrag.com/es/escalar/chile/area/6448890582', short:'Punta de Parra', name:'Punta de Parra', zone:'Tomé', lat:-36.6719, lon:-72.9833, elev:null, low:true, info:'Deportiva · costa', ref:'la punta'},
     {key:'chome', short:'Chome', name:'Chome', zone:'Hualpén', lat:-36.7734, lon:-73.2106, elev:null, low:true, info:'Boulder · costa', ref:'caleta Chome'},
     {key:'pirquinco', short:'Cerro Pirquinco', name:'Cerro Pirquinco', zone:'Alto Biobío', lat:-37.7763, lon:-71.6129, elev:null, info:'Tradicional · montaña', ref:'laguna Pirquinco, al pie del cerro'},
   ]},
@@ -514,7 +546,17 @@ const REGIONS = [
     {key:'loncoyen', crag:'https://www.thecrag.com/es/escalar/chile/area/9024528426', short:'Loncoyén', name:'Loncoyén', zone:'Niebla, Valdivia', lat:-39.8201, lon:-73.4050, elev:null, low:true, info:'Deportiva y boulder · costa', ref:'roca Loncoyén, ruta T-350'},
   ]},
   {key:'los-lagos', name:'Los Lagos', full:'Región de Los Lagos', sectors:[
-    {key:'cochamo', crag:'https://www.thecrag.com/es/escalar/chile/area/1203160254', short:'Cochamó', name:'Cochamó', zone:'Valle Cochamó', info:'Big wall y tradicional · granito', main:'base', points:[
+    {key:'cochamo', crag:'https://www.thecrag.com/es/escalar/chile/area/1203160254', short:'Cochamó', name:'Cochamó', zone:'Valle Cochamó', info:'Big wall y tradicional · granito', main:'base',
+      tracksAll:'cochamo/cochamo-todos.gpx',
+      tracksNote:'A la base de El Monstruo no hay un sendero mapeado en OpenStreetMap: para ese acceso, consulta en La Junta.',
+      tracks:[
+        {file:'cochamo/valle-la-junta.gpx',      name:'Inicio del sendero → La Junta', note:'Sendero principal del valle'},
+        {file:'cochamo/la-junta-anfiteatro.gpx', name:'La Junta → Anfiteatro', note:'Exigente'},
+        {file:'cochamo/la-junta-trinidad.gpx',   name:'La Junta → valle y laguna Trinidad', note:'Sendero de montaña'},
+        {file:'cochamo/la-junta-arcoiris.gpx',   name:'La Junta → Arcoíris', note:'Muy exigente, terreno alpino'},
+        {file:'cochamo/la-junta-paloma.gpx',     name:'La Junta → valle La Paloma', note:'Exigente'},
+      ],
+      points:[
       {key:'pueblo', short:'Pueblo', name:'Pueblo Cochamó', lat:-41.4923, lon:-72.3084, elev:null, low:true},
       {key:'valle', short:'Valle', name:'el valle', lat:-41.42, lon:-72.1347, elev:null, low:true},
       {key:'base', short:'Base El Monstruo', name:'la base de El Monstruo', lat:-41.4489, lon:-72.1192, elev:null, low:true},
@@ -1318,7 +1360,7 @@ function updateRangeUI(){
 // Header, tab title and region follow the chosen place; the Cochamó presets keep the original text.
 const HEADER0 = {eyebrow:'Valle Cochamó · Los Lagos, Chile', title:'Pronóstico para El Monstruo', doc:'Pronóstico Cochamó – El Monstruo'};
 function updateHeader(p){
-  updatePicker(p);
+  updatePicker(p); showTracks(p);
   if(p.key!=='custom' && p.sector!=='cochamo'){
     $('eyebrow').textContent = `${p.zone} · ${regionOf(p).name}, Chile`;
     $('title').textContent = `Pronóstico para ${p.name}`;
@@ -1477,6 +1519,70 @@ async function search(){
   showResultsOnMap(lastResults);
 }
 
+// ---------- access tracks ----------
+const TRACK_COLORS = ['#e6194b','#0057e7','#9c27b0','#ff6d00','#00796b','#5d4037'];
+let trackMap, trackLayer, trackSector = null, trackLines = [], trackSel = -1;
+// Reads a GPX: points [lat, lon], distance in km and altitudes in m.
+function parseGpx(text){
+  const doc = new DOMParser().parseFromString(text, 'application/xml');
+  const segs = [...doc.getElementsByTagName('trkseg')].map(sg => [...sg.getElementsByTagName('trkpt')].map(pt => {
+    const e = pt.getElementsByTagName('ele')[0];
+    return {ll:[+pt.getAttribute('lat'), +pt.getAttribute('lon')], ele: e ? +e.textContent : null};
+  })).filter(sg => sg.length > 1);
+  if(!segs.length) throw new Error('GPX sin puntos');
+  const rad = Math.PI/180; let km = 0;
+  segs.forEach(sg => sg.forEach((q,i) => { if(i){ const a = sg[i-1].ll, b = q.ll;
+    km += 6371*Math.hypot((b[1]-a[1])*rad*Math.cos((a[0]+b[0])/2*rad), (b[0]-a[0])*rad); } }));
+  const pts = segs.flat(), el = pts.map(q => q.ele).filter(x => x!=null);
+  return {segs:segs.map(sg => sg.map(q => q.ll)), first:pts[0], last:pts[pts.length-1], km, max: el.length ? Math.max(...el) : null};
+}
+function selectTrack(i){
+  trackSel = trackSel===i ? -1 : i;
+  document.querySelectorAll('#trackList li').forEach((li,k) => { li.classList.toggle('on', k===trackSel); li.querySelector('button').setAttribute('aria-pressed', k===trackSel); });
+  if(!trackMap) return;
+  trackLines.forEach((l,k) => { if(!l) return; const on = trackSel<0 || k===trackSel; l.setStyle({opacity:on?1:.3, weight:k===trackSel?6:4}); if(k===trackSel) l.bringToFront(); });
+  fitTracks();
+}
+function fitTracks(){
+  const ls = trackLines.filter((l,k) => l && (trackSel<0 || k===trackSel));
+  if(trackMap && ls.length) trackMap.fitBounds(L.featureGroup(ls).getBounds().pad(.08));
+}
+async function showTracks(p){
+  const c = p.sector ? sectorOf(p) : null, list = c?.tracks;
+  $('trackCard').hidden = !list;
+  if(!list){ trackSector = null; return; }
+  if(trackSector===c.key){ if(trackMap) trackMap.invalidateSize(); return; }
+  trackSector = c.key; trackLines = []; trackSel = -1;
+  const url = f => 'tracks/'+f;
+  $('trackNote').textContent = c.tracksNote || '';
+  $('trackAll').hidden = !c.tracksAll; if(c.tracksAll) $('trackAll').href = url(c.tracksAll);
+  $('trackList').innerHTML = list.map((t,i) => `<li style="--c:${TRACK_COLORS[i%TRACK_COLORS.length]}"><button type="button" data-i="${i}" aria-pressed="false"><b>${esc(t.name)}</b><small>Cargando…</small></button><a href="${url(t.file)}" download title="Descargar ${esc(t.name)}">⬇ GPX</a></li>`).join('');
+  if(window.L && !trackMap){
+    trackMap = L.map('trackMap', {scrollWheelZoom:false}).setView([p.lat, p.lon], 12);
+    L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {maxZoom:17, subdomains:'abc',
+      attribution:'© <a href="https://www.openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> · <a href="https://opentopomap.org" target="_blank">OpenTopoMap</a>'}).addTo(trackMap);
+    trackLayer = L.layerGroup().addTo(trackMap);
+  }
+  if(trackMap){ trackLayer.clearLayers(); trackMap.invalidateSize(); trackMap.setView([p.lat, p.lon], 12); }
+  const got = await Promise.all(list.map(async t => {
+    try{ const r = await fetch(url(t.file)); if(!r.ok) throw new Error(r.status); return parseGpx(await r.text()); }catch(e){ return null; }
+  }));
+  if(trackSector!==c.key) return;   // another sector was chosen meanwhile
+  const info = document.querySelectorAll('#trackList small'), m = x => Math.round(x/10)*10;
+  got.forEach((g,i) => {
+    const t = list[i];
+    if(!g){ info[i].textContent = 'No se pudo cargar el track.'; return; }
+    info[i].textContent = [`${fmt(g.km,1)} km (solo ida)`, g.first.ele!=null && g.last.ele!=null ? `de ${m(g.first.ele)} a ${m(g.last.ele)} m` : '', t.note].filter(Boolean).join(' · ');
+    if(!trackMap) return;
+    const color = TRACK_COLORS[i%TRACK_COLORS.length];
+    trackLines[i] = L.polyline(g.segs, {color, weight:4, opacity:1}).bindTooltip(esc(t.name), {sticky:true}).on('click', () => selectTrack(i)).addTo(trackLayer);
+    L.circleMarker(g.last.ll, {radius:6, color:'#fff', weight:2, fillColor:color, fillOpacity:1}).bindTooltip('Fin: '+esc(t.name)).addTo(trackLayer);
+    if(i===0) L.circleMarker(g.first.ll, {radius:7, color:'#fff', weight:2, fillColor:'#1b8f4d', fillOpacity:1}).bindTooltip('Inicio').addTo(trackLayer);
+  });
+  fitTracks();
+}
+$('trackList').addEventListener('click', e => { const b = e.target.closest('button'); if(b) selectTrack(+b.dataset.i); });
+
 // ---------- map ----------
 let map, here, resultLayer, elevTouched = false;
 function initMap(){
@@ -1562,6 +1668,7 @@ $('views').addEventListener('click', e => {
   $('placeBar').hidden = v==='models';
   if(v==='forecast') Object.values(charts).forEach(c => c && c.resize());
   if(map && v!=='models') setTimeout(() => map.invalidateSize(), 0);
+  if(trackMap && v==='forecast') setTimeout(() => { trackMap.invalidateSize(); fitTracks(); }, 0);
   if(v==='history') runHistory();
 });
 $('range').addEventListener('click', e => {
