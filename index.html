@@ -329,7 +329,7 @@
         <a class="btn trackall" id="trackAll" download hidden>⬇ Descargar todos (GPX)</a>
       </div>
     </div>
-    <p class="sub" style="margin-top:10px">Trazados de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> (licencia ODbL); altitud estimada con un modelo de terreno. Son referenciales y pueden tener errores: confirma en terreno el estado del sendero, los cruces de río y los permisos, y descarga el track antes de salir, porque puede no haber señal.</p>
+    <p class="sub" style="margin-top:10px"><span id="trackSrc"></span>; altitud estimada con un modelo de terreno. Son referenciales y pueden tener errores: confirma en terreno el estado del sendero, los cruces de río y los permisos, y descarga el track antes de salir, porque puede no haber señal.</p>
     </details>
   </section>
     <div class="hero-row">
@@ -520,9 +520,10 @@
 //   tracks: GPX files in tracks/, drawn on the map of the sector and offered for download. To add one, save the
 //     .gpx in tracks/<sector>/ and add {file, name, note}; distance and altitude are read from the file.
 //   tracksAll: one GPX with every track · tracksNote: warning shown above the list
+//   tracksSrc: credit for the tracks when they don't come from OpenStreetMap (HTML)
 //   crag: link to the sector's page on theCrag (topos and routes)
 //   dry: drying speed of the wall relative to the default (1); >1 for sunny, windy rock that dries fast
-// Coordinates outside Cochamó are reference points from OpenStreetMap, not the exact base of the routes.
+// Coordinates outside Cochamó and Las Peinetas are reference points from OpenStreetMap, not the exact base of the routes.
 const REGIONS = [
   {key:'nuble', name:'Ñuble', full:'Región de Ñuble', sectors:[
     {key:'las-trancas', short:'Las Trancas', name:'Las Trancas', zone:'Pinto', lat:-36.9147, lon:-71.4956, elev:null, low:true, info:'Deportiva · valle cordillerano', ref:'caserío de Las Trancas'},
@@ -536,6 +537,14 @@ const REGIONS = [
   ]},
   {key:'araucania', name:'Araucanía', full:'Región de La Araucanía', sectors:[
     {key:'truful-truful', crag:'https://www.thecrag.com/es/escalar/chile/area/6620679735', short:'Truful Truful', name:'Truful Truful', zone:'Melipeuco', lat:-38.7760, lon:-71.6328, elev:null, low:true, info:'Deportiva · sector nuevo (equipado desde 2020)', ref:'sendero Truful Truful'},
+    {key:'las-peinetas', short:'Las Peinetas', name:'Cerro Las Peinetas', zone:'Curarrehue', info:'Tradicional de varios largos · montaña', main:'peinetas-pared',
+      tracksNote:'El acceso parte en un portón de la ruta S-977 (camino a Añihuarraqui), en mal estado: se recomienda 4x4. Cerca de la pared hay una canaleta con cuerdas fijas: revisa su estado antes de usarlas.',
+      tracksSrc:'Track GPS de abril de 2021 compartido por <a href="https://www.bitacorasdeviaje.cl/cerro-las-peinetas/" target="_blank" rel="noopener">Bitácoras de Viaje</a>, recortado hasta la base de la pared',
+      tracks:[{file:'las-peinetas/acceso-las-peinetas.gpx', name:'Portón S-977 → base de la pared', note:'pasa por el campamento (~1.200 m), exigente'}],
+      points:[
+      {key:'peinetas-camp', short:'Campamento (~1.200 m)', name:'el campamento de Las Peinetas', lat:-39.4912, lon:-71.5199, elev:1200, low:true},
+      {key:'peinetas-pared', short:'Pared (~1.900 m)', name:'la pared de Las Peinetas', lat:-39.5016, lon:-71.5133, elev:1900},
+    ]},
   ]},
   {key:'los-rios', name:'Los Ríos', full:'Región de Los Ríos', sectors:[
     {key:'llifen', crag:'https://www.thecrag.com/es/escalar/chile/area/6001167384', short:'Llifén', name:'Llifén', zone:'Futrono', lat:-40.1869, lon:-72.2435, elev:null, low:true, info:'Deportiva y tradicional · basalto y granito', ref:'cerro Huequecura'},
@@ -1161,7 +1170,7 @@ const num = (x,d=1) => x==null ? '' : x.toFixed(d).replace('.', ',');
 function fileBase(){
   const p = lastData.place, d = new Date(lastData.at);
   const slug = (p.short || p.name).normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Za-z0-9]+/g,'-').replace(/^-|-$/g,'');
-  return `pronostico-${p.sector==='cochamo'?'cochamo-':''}${slug}-${d.toISOString().slice(0,10)}`;
+  return `pronostico-${p.sector && p.sector!==p.key ? p.sector+'-' : ''}${slug}-${d.toISOString().slice(0,10)}`;
 }
 function download(name, text, type){
   const blob = new Blob(['﻿'+text], {type});
@@ -1358,7 +1367,7 @@ const HEADER0 = {eyebrow:'Valle Cochamó · Los Lagos, Chile', title:'Pronóstic
 function updateHeader(p){
   updatePicker(p); showTracks(p);
   if(p.key!=='custom' && p.sector!=='cochamo'){
-    $('eyebrow').textContent = `${p.zone} · ${regionOf(p).name}, Chile`;
+    $('eyebrow').textContent = `${p.zone || sectorOf(p).zone} · ${regionOf(p).name}, Chile`;
     $('title').textContent = `Pronóstico para ${p.name}`;
     document.title = `Pronóstico ${p.name} – ${regionOf(p).name}`;
     return;
@@ -1552,6 +1561,7 @@ async function showTracks(p){
   const url = f => 'tracks/'+f;
   $('trackCount').textContent = `${list.length} track${list.length>1?'s':''} GPX`;
   $('trackNote').textContent = c.tracksNote || '';
+  $('trackSrc').innerHTML = c.tracksSrc || 'Trazados de <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> (licencia ODbL)';
   $('trackAll').hidden = !c.tracksAll; if(c.tracksAll) $('trackAll').href = url(c.tracksAll);
   $('trackList').innerHTML = list.map((t,i) => `<li style="--c:${TRACK_COLORS[i%TRACK_COLORS.length]}"><button type="button" data-i="${i}" aria-pressed="false"><b>${esc(t.name)}</b><small>Cargando…</small></button><a href="${url(t.file)}" download title="Descargar ${esc(t.name)}">⬇ GPX</a></li>`).join('');
   if(window.L && !trackMap){
