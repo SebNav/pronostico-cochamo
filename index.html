@@ -521,6 +521,7 @@
 //     .gpx in tracks/<sector>/ and add {file, name, note}; distance and altitude are read from the file.
 //   tracksAll: one GPX with every track · tracksNote: warning shown above the list
 //   tracksSrc: credit for the tracks when they don't come from OpenStreetMap (HTML)
+//   sun: page with the 3D sun and shade view of the sector (optional)
 //   crag: link to the sector's page on theCrag (topos and routes)
 //   dry: drying speed of the wall relative to the default (1); >1 for sunny, windy rock that dries fast
 // Coordinates outside Cochamó and Las Peinetas are reference points from OpenStreetMap, not the exact base of the routes.
@@ -551,7 +552,7 @@ const REGIONS = [
     {key:'loncoyen', crag:'https://www.thecrag.com/es/escalar/chile/area/9024528426', short:'Loncoyén', name:'Loncoyén', zone:'Niebla, Valdivia', lat:-39.8201, lon:-73.4050, elev:null, low:true, info:'Deportiva y boulder · costa', ref:'roca Loncoyén, ruta T-350'},
   ]},
   {key:'los-lagos', name:'Los Lagos', full:'Región de Los Lagos', sectors:[
-    {key:'cochamo', crag:'https://www.thecrag.com/es/escalar/chile/area/1203160254', short:'Cochamó', name:'Cochamó', zone:'Valle Cochamó', info:'Big wall y tradicional · granito', main:'base',
+    {key:'cochamo', sun:'sol.html', crag:'https://www.thecrag.com/es/escalar/chile/area/1203160254', short:'Cochamó', name:'Cochamó', zone:'Valle Cochamó', info:'Big wall y tradicional · granito', main:'base',
       tracksAll:'cochamo/cochamo-todos.gpx',
       tracksNote:'A la base de El Monstruo no hay un sendero mapeado en OpenStreetMap: para ese acceso, consulta en La Junta.',
       tracks:[
@@ -1439,7 +1440,7 @@ function updatePicker(p){
   $('tabs').hidden = $('pointsK').hidden = !c?.points;
   const at = `${p.lat}, ${p.lon}`;
   $('sectorInfo').innerHTML = `<span>Lat <b>${p.lat}</b></span><span>Lon <b>${p.lon}</b></span>`
-    + (c ? `<span>${c.info}</span>` : '') + (p.ref ? `<span>Punto de referencia: ${p.ref}</span>` : '')
+    + (c ? `<span>${c.info}</span>` : '') + (c?.sun ? `<a href="${c.sun}">☀ Sol y sombra en 3D</a>` : '') + (p.ref ? `<span>Punto de referencia: ${p.ref}</span>` : '')
     + `<a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(at)}" target="_blank" rel="noopener">Google Maps</a>`
     + (c?.crag ? `<a href="${c.crag}" target="_blank" rel="noopener">theCrag (vías y topos)</a>` : '');
 }
